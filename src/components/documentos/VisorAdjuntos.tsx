@@ -8,6 +8,7 @@ import { useCarga } from "@/components/comisiones/useCarga";
 import { formatDate } from "@/lib/date-utils";
 import type { AdjuntoDto, TipoAdjunto } from "@/lib/servicios/adjuntos";
 import { ZonaDocumentosVarios } from "./BotonLeerDocumento";
+import PaginasPdf from "./PaginasPdf";
 
 const ETIQUETA: Record<TipoAdjunto, string> = {
   dni_frente: "DNI (anverso)",
@@ -40,7 +41,7 @@ export function VistaPrevia({ adjunto, alCerrar }: { adjunto: Pick<AdjuntoDto, "
       }
     >
       {esPdf ? (
-        <iframe title={adjunto.nombre} src={`/api/adjuntos?id=${adjunto.id}`} style={{ width: "100%", height: "calc(70 * var(--uvh))", border: "1px solid var(--border-light)", borderRadius: "var(--radius-sm)", background: "#fff" }} />
+        <PaginasPdf key={adjunto.id} id={adjunto.id} nombre={adjunto.nombre} alto="calc(70 * var(--uvh))" />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`/api/adjuntos?id=${adjunto.id}`} alt={adjunto.nombre} style={{ maxWidth: "100%", maxHeight: "calc(70 * var(--uvh))", objectFit: "contain", alignSelf: "center", borderRadius: "var(--radius-sm)" }} />

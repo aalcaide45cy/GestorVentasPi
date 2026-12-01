@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { HttpError, requireSession } from "@/lib/auth/sesion";
 import { errorJson, leerIdQuery, leerIdsParaBorrar, manejar } from "@/lib/http";
+import { paginaDePdf } from "@/lib/servicios/ocr";
 import { MAX_BYTES_ADJUNTO, TIPOS_ADJUNTO, eliminarAdjunto, existeAdjunto, guardarAdjunto, leerAdjunto, listarAdjuntos, type TipoAdjunto } from "@/lib/servicios/adjuntos";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,14 @@ export const GET = manejar(async (req: Request) => {
   if (id) {
     const r = await leerAdjunto(db, id, q.get("miniatura") === "1");
     if (!r) return errorJson(404, "Adjunto no encontrado");
+    // `&paginas=1`: cuántas páginas tiene el PDF; `&pagina=N`: esa página como imagen (la vista previa no depende del visor del navegador)
+    const pagina = q.get("pagina");
+    if (r.mime === "application/pdf" && (q.get("paginas") === "1" || pagina !== null)) {
+      const { total, png } = await paginaDePdf(r.datos, pagina === null ? null : Number(pagina));
+      if (pagina === null) return NextResponse.json({ success: true, data: { total } });
+      if (!png) return errorJson(404, "Página no encontrada");
+      return new NextResponse(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" } });
+    }
     return new NextResponse(new Uint8Array(r.datos), {
       headers: {
         "Content-Type": r.mime,

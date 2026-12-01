@@ -256,6 +256,25 @@ async function textoDePaginas(doc: DocumentoPdf, paginas: number): Promise<strin
   return lineasTexto.join("\n");
 }
 
+/** Cuántas páginas tiene un PDF y, si se pide una, esa página dibujada como PNG (para verla dentro de la aplicación en cualquier navegador). */
+export async function paginaDePdf(datos: Buffer, pagina: number | null, escala = 1.7): Promise<{ total: number; png: Buffer | null }> {
+  const doc = await abrirPdf(datos);
+  try {
+    if (pagina === null || pagina < 1 || pagina > doc.numPages) return { total: doc.numPages, png: null };
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const hoja = await doc.getPage(pagina);
+    const vista = hoja.getViewport({ scale: escala });
+    const lienzo = createCanvas(Math.ceil(vista.width), Math.ceil(vista.height));
+    const ctx = lienzo.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    await hoja.render({ canvas: lienzo as unknown as HTMLCanvasElement, canvasContext: ctx as unknown as CanvasRenderingContext2D, viewport: vista }).promise;
+    return { total: doc.numPages, png: lienzo.toBuffer("image/png") };
+  } finally {
+    await doc.cleanup?.();
+  }
+}
+
 /** Páginas de un PDF como imágenes (para leer un DNI o un pedido escaneado). */
 export async function imagenesDePdf(datos: Buffer, escala?: number): Promise<{ imagenes: Buffer[]; texto: string }> {
   const doc = await abrirPdf(datos);
