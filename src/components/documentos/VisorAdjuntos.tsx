@@ -25,7 +25,7 @@ const ETIQUETA: Record<TipoAdjunto, string> = {
 const kb = (b: number) => (b >= 1048576 ? `${(b / 1048576).toLocaleString("es-ES", { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 /** Vista previa de un adjunto sin descargarlo: imágenes en pantalla y PDF con el visor del navegador. */
-export function VistaPrevia({ adjunto, alCerrar }: { adjunto: Pick<AdjuntoDto, "id" | "nombre" | "mime">; alCerrar: () => void }) {
+export function VistaPrevia({ adjunto, alCerrar, alReleer, releyendo }: { adjunto: Pick<AdjuntoDto, "id" | "nombre" | "mime">; alCerrar: () => void; /** Si se indica, aparece el botón «Releer» (para pedidos). */ alReleer?: () => void; releyendo?: boolean }) {
   const esPdf = adjunto.mime === "application/pdf";
   return (
     <Modal
@@ -33,6 +33,11 @@ export function VistaPrevia({ adjunto, alCerrar }: { adjunto: Pick<AdjuntoDto, "
       ancho="980px"
       pie={
         <>
+          {alReleer && (
+            <button type="button" className="btn btn-primary" disabled={releyendo} onClick={alReleer} title="Vuelve a leer este pedido y te enseña qué cambiaría en el expediente (retoma incluida)">
+              {releyendo ? "Leyendo…" : "🔄 Releer"}
+            </button>
+          )}
           <a className="btn btn-secondary" href={`/api/adjuntos?id=${adjunto.id}`} target="_blank" rel="noreferrer">
             Abrir en pestaña nueva
           </a>
@@ -257,7 +262,12 @@ export default function VisorAdjuntos({ idCliente, idExpediente, titulo = "📎 
           })}
         </div>
       )}
-      {viendo && <VistaPrevia adjunto={viendo} alCerrar={() => setViendo(null)} />}
+      {viendo && <VistaPrevia
+          adjunto={viendo}
+          alCerrar={() => setViendo(null)}
+          alReleer={alReleerPedido && viendo.tipo === "pedido" ? () => void releer(viendo).then(() => setViendo(null)) : undefined}
+          releyendo={releyendo === viendo.id}
+        />}
     </div>
   );
 }
