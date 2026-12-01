@@ -513,6 +513,8 @@ export function CeldaFecha({
       );
     }
   };
+  // Facturación de un expediente cobrado en otra fecha: la fecha sale en una cápsula amarilla
+  const capsulaCobrado = campo === "fecha_facturacion" && exp.cobrado_otra_fecha;
   const cobradaOtraFecha =
     detalleMatricula &&
     campo === "fecha_matriculacion" &&
@@ -547,12 +549,18 @@ export function CeldaFecha({
             cursor: cobradaOtraFecha ? "help" : "default",
           }}
           title={
-            cobradaOtraFecha && exp.fecha_cobrado
-              ? `Fecha Cobrado: ${formatear(exp.fecha_cobrado)}`
-              : undefined
+            (cobradaOtraFecha || capsulaCobrado) && exp.fecha_cobrado
+              ? `Cobrado en otra fecha: ${formatear(exp.fecha_cobrado)}`
+              : capsulaCobrado
+                ? "Cobrado en otra fecha (sin fecha de cobro puesta)"
+                : undefined
           }
         >
-          {formatear(valor)}
+          {capsulaCobrado && valor ? (
+            <span style={{ fontSize: "0.82rem", fontWeight: 800, color: "#1a1a1a", background: "var(--warning)", borderRadius: "999px", padding: "1px 10px" }}>{formatear(valor)}</span>
+          ) : (
+            formatear(valor)
+          )}
           {campo === "fecha_entrega" && valor && exp.hora_entrega
             ? ` · ${exp.hora_entrega}`
             : ""}

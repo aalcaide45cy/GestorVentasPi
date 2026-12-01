@@ -660,7 +660,7 @@ function FormularioEditarExpediente({
       pendientes.push({
         campo: "fCobrado",
         mensaje:
-          "Has marcado que se cobró en otra fecha pero falta esa fecha: el expediente se ha guardado sin ella.",
+          "Has marcado «Expediente cobrado en otra fecha» pero falta esa fecha: se ha guardado todo menos esa casilla. Pon la fecha de cobro y vuelve a guardar.",
       });
     try {
       const cuerpo: Record<string, unknown> = {
@@ -678,7 +678,8 @@ function FormularioEditarExpediente({
         matricula: matricula || null,
         vin: vin || null,
         comentarios: comentarios.trim() || null,
-        cobrado_otra_fecha: cobradoOtraFecha,
+        // Sin fecha de cobro la casilla no se guarda (se señala el campo para que se complete)
+        cobrado_otra_fecha: cobradoOtraFecha && !!fCobrado,
         fecha_cobrado: cobradoOtraFecha ? fCobrado || null : null,
         puntos: com.puntos,
         id_promocion: com.id_promocion,
@@ -1855,6 +1856,9 @@ function FormularioEditarExpediente({
                     border: "1px solid var(--border-light)",
                     justifySelf: "start",
                     gridColumn: "1 / -1",
+                    ...(cobradoOtraFecha && !fCobrado && advertencias.some((x) => x.campo === "fCobrado")
+                      ? { outline: "2px dashed var(--warning)", outlineOffset: "3px" }
+                      : {}),
                   }}
                 >
                   <div
