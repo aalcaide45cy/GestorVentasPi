@@ -2648,14 +2648,18 @@ export default function ExpedientesList({
                     >
                       <select
                         className="form-input"
-                        value={fIntranet}
+                        value={fEnCurso && !fIntranet ? "__encurso__" : fIntranet}
                         onChange={(e) => {
-                          setFIntranet(e.target.value);
+                          // «En curso» es una de las opciones de este campo; cualquier otra elección la quita
+                          const v = e.target.value;
+                          setFEnCurso(v === "__encurso__");
+                          setFIntranet(v === "__encurso__" ? "" : v);
                           setPagina(1);
                         }}
                         style={estiloSelectFiltro}
                       >
                         <option value="">Todos</option>
+                        <option value="__encurso__">🛠️ En curso (sin Anulado, Post-venta ni Archivado)</option>
                         <option value="__sin__">Sin estado importado</option>
                         {opciones.estadosIntranet.map((s) => (
                           <option key={s} value={s}>
