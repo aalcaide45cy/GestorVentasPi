@@ -12,7 +12,9 @@ import {
   type FilaListadoRenault,
   type ListadoLeido,
 } from "@/lib/listados-renault";
+import ColaCorreosRetoma from "@/components/correo/ColaCorreosRetoma";
 import type {
+  EntregadoConRetoma,
   FilaPrevisualizada,
   PropuestaCampo,
   Referencia,
@@ -208,6 +210,8 @@ export default function ModalCompletarDatos({
     pagosEnlazados?: number;
     copiaPrevia?: string | null;
   } | null>(null);
+  // Expedientes con retoma que el listado ha pasado a Post-venta: se ofrece enviar un correo de cada uno
+  const [colaRetoma, setColaRetoma] = useState<EntregadoConRetoma[]>([]);
   const [referencias, setReferencias] = useState<Referencia[]>([
     "bastidor",
     "matricula",
@@ -494,6 +498,7 @@ export default function ModalCompletarDatos({
         omitidos: string[];
         pagosEnlazados?: number;
         copiaPrevia?: string | null;
+        entregadosConRetoma?: EntregadoConRetoma[];
       }>("/api/expedientes/completar/aplicar", {
         method: "POST",
         cuerpo: {
@@ -506,6 +511,7 @@ export default function ModalCompletarDatos({
         },
       });
       setHecho(data);
+      setColaRetoma(data.entregadosConRetoma ?? []);
       try {
         window.localStorage.removeItem(CLAVE_BORRADOR);
       } catch {
@@ -1164,6 +1170,9 @@ export default function ModalCompletarDatos({
           alAsignar={(id) => void asignar(filaDetalle.fila, id)}
           alDeshabilitar={alternarDeshabilitar}
         />
+      )}
+      {colaRetoma.length > 0 && (
+        <ColaCorreosRetoma lista={colaRetoma} alTerminar={() => setColaRetoma([])} />
       )}
     </>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { llamar, textoError } from "@/components/comisiones/api";
@@ -21,6 +21,8 @@ export default function ModalCorreo({
   inicial,
   alCerrar,
   alGuardar,
+  extraPie,
+  textoCancelar,
 }: {
   correo: CorreoDto | null;
   /** Para un correo nuevo: el expediente de partida y una clave con la que se recuerda lo que se elige (el botón ✉️ de las fechas). */
@@ -29,6 +31,10 @@ export default function ModalCorreo({
     clave: string;
     /** Expediente de coche usado: los VO casi nunca llevan correo, así que en todas sus fechas se ofrece cambiar el sobre a mano. */
     es_vo?: boolean;
+    /** Texto que se muestra arriba del correo (por ejemplo, por qué se ofrece este correo). */
+    aviso?: string;
+    /** Título de la ventana en lugar de «Nuevo correo». */
+    titulo?: string;
     predefinido?: {
       plantilla: number | null;
       cuenta: number | null;
@@ -37,6 +43,10 @@ export default function ModalCorreo({
   };
   alCerrar: () => void;
   alGuardar: () => void;
+  /** Botones extra en el pie (por ejemplo «Saltar todos» en una cola de correos). */
+  extraPie?: ReactNode;
+  /** Texto del botón de cancelar (por defecto «Cancelar»). */
+  textoCancelar?: string;
 }) {
   const { mostrar } = useToast();
   // El sobre se puede cambiar a mano (verde/azul) en la fecha de expediente de cualquier coche y en todas las de un usado
@@ -193,7 +203,7 @@ export default function ModalCorreo({
   return (
     <Modal
       titulo={
-        correo ? (soloLectura ? "Correo" : "Revisar el correo") : "Nuevo correo"
+        correo ? (soloLectura ? "Correo" : "Revisar el correo") : (inicial?.titulo ?? "Nuevo correo")
       }
       ancho="min(calc(96 * var(--uvw)), 820px)"
       pie={
@@ -224,8 +234,9 @@ export default function ModalCorreo({
             onClick={alCerrar}
             disabled={ocupado}
           >
-            {soloLectura ? "Cerrar" : "Cancelar"}
+            {soloLectura ? "Cerrar" : (textoCancelar ?? "Cancelar")}
           </button>
+          {extraPie}
           {!soloLectura && (
             <>
               {!correo && (
@@ -251,6 +262,19 @@ export default function ModalCorreo({
         </>
       }
     >
+      {!correo && inicial?.aviso && (
+        <div
+          style={{
+            padding: "8px 12px",
+            borderLeft: "4px solid var(--warning)",
+            background: "var(--bg-card)",
+            borderRadius: "var(--radius-sm)",
+            fontSize: "0.9rem",
+          }}
+        >
+          {inicial.aviso}
+        </div>
+      )}
       {correo?.error && (
         <div
           style={{

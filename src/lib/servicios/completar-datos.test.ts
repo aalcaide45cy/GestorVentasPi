@@ -479,6 +479,21 @@ describe("completar datos desde un listado", () => {
       expect(await propuesta(estado), estado).toBeUndefined();
   });
 
+  it("al pasar a Post-venta un expediente con retoma, lo devuelve para ofrecer el correo; sin retoma o ya en Post-venta, no", async () => {
+    const { admin, exp } = await escenario();
+    const aplicar = (estado: string) =>
+      aplicarCompletado(db, admin, {
+        archivo: "a.xlsx",
+        cambios: [{ id_expediente: exp.idExpediente, campos: [{ campo: "estado_intranet", valor: estado }] }],
+      });
+    expect((await aplicar("Post-venta")).entregadosConRetoma).toEqual([]);
+    await aplicar("Distribución");
+    await db.update(expedientes).set({ retomaMatricula: "1234BCD", retomaVehiculo: "RENAULT Clio" }).where(eq(expedientes.idExpediente, exp.idExpediente));
+    const r = await aplicar("Post-venta");
+    expect(r.entregadosConRetoma).toMatchObject([{ id_expediente: exp.idExpediente, retoma_matricula: "1234BCD", retoma_vehiculo: "RENAULT Clio" }]);
+    expect((await aplicar("Archivado")).entregadosConRetoma).toEqual([]);
+  });
+
   it("rechaza una fecha escrita mal en lugar de guardarla", async () => {
     const { admin, exp } = await escenario();
     const r = await aplicarCompletado(db, admin, {

@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { Ejecutor } from "@/db";
 import {
   adjuntos,
+  apuntesExpediente,
+  apuntesPredefinidos,
   clientes,
   emailsClientes,
   estadoVehiculo,
@@ -15,6 +17,7 @@ import {
   telefonosClientes,
   tipoDeVenta,
 } from "@/db/schema";
+import { CLAVE_VO_RETOMA } from "./apuntes";
 import { esAdministrador } from "@/lib/auth/permisos";
 import { HttpError, type UsuarioActual } from "@/lib/auth/sesion";
 import {
@@ -1075,6 +1078,19 @@ const COLUMNA_EXPEDIENTE: Partial<
   estado_intranet: "estadoIntranet",
 };
 
+/** Un expediente con retoma que el listado acaba de pasar a Post-venta: es el momento de avisar (por ejemplo por correo). */
+export interface EntregadoConRetoma {
+  id_expediente: number;
+  cliente: string;
+  retoma_matricula: string | null;
+  retoma_vehiculo: string | null;
+}
+
+const esPostVenta = (e: string | null | undefined): boolean =>
+  /^post[\s-]?venta$/.test(
+    (e ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(),
+  );
+
 /** Aplica solo lo que la persona ha elegido, recalcula las comisiones afectadas y lo deja en el log de importaciones. */
 export async function aplicarCompletado(
   ej: Ejecutor,
@@ -1085,6 +1101,7 @@ export async function aplicarCompletado(
   camposCambiados: number;
   omitidos: string[];
   pagosEnlazados: number;
+  entregadosConRetoma: EntregadoConRetoma[];
 }> {
   const entrada = esquemaAplicarCompletado.parse(entradaCruda);
   if (entrada.cambios.length === 0 && entrada.deshabilitar.length === 0)
@@ -1112,6 +1129,7 @@ export async function aplicarCompletado(
       let expCambiados = 0;
       let campos = 0;
       const omitidos: string[] = [];
+      const entregadosConRetoma: EntregadoConRetoma[] = [];
       for (const c of entrada.cambios) {
         const exp = await tx.query.expedientes.findFirst({
           where: and(
@@ -1304,6 +1322,34 @@ export async function aplicarCompletado(
             .where(eq(clientes.id, exp.idCliente));
         expCambiados++;
         campos += Object.keys(cambios).length;
+        // Pasa a Post-venta y el cliente deja un coche de retoma: se devuelve para ofrecer el correo
+        if (
+          setExp.estadoIntranet !== undefined &&
+          esPostVenta(setExp.estadoIntranet) &&
+          !esPostVenta(exp.estadoIntranet)
+        ) {
+          const [marcado] = await tx
+            .select({ id: apuntesExpediente.id })
+            .from(apuntesExpediente)
+            .innerJoin(
+              apuntesPredefinidos,
+              eq(apuntesPredefinidos.id, apuntesExpediente.idPredefinido),
+            )
+            .where(
+              and(
+                eq(apuntesExpediente.idExpediente, exp.idExpediente),
+                eq(apuntesPredefinidos.clave, CLAVE_VO_RETOMA),
+              ),
+            )
+            .limit(1);
+          if (marcado || exp.retomaMatricula || exp.retomaVehiculo || exp.retomaVin)
+            entregadosConRetoma.push({
+              id_expediente: exp.idExpediente,
+              cliente: exp.cliente?.nombre ?? "Sin cliente",
+              retoma_matricula: exp.retomaMatricula ?? null,
+              retoma_vehiculo: exp.retomaVehiculo ?? null,
+            });
+        }
         await tx.insert(importacionesRegistros).values({
           bloqueId: bloque.id,
           idExpediente: exp.idExpediente,
@@ -1366,6 +1412,7 @@ export async function aplicarCompletado(
           expedientesCambiados: expCambiados,
           camposCambiados: campos,
           omitidos,
+          entregadosConRetoma,
         },
         idsDespues: ids,
       };
