@@ -26,7 +26,7 @@ export const CLAVE_MARGEN_RETRASO = "exp-whatsapp-tiempos-margen";
 
 export const USOS_WA: { id: UsoPlantillaWa; nombre: string; ayuda: string }[] = [
   { id: "matricula", nombre: "💬 Botón de matriculación", ayuda: "Campos: {nombre}, {matricula}, {fecha_matricula}, {bastidor}, {dia}, {hora}. Lo que va entre [retoma] y [/retoma] solo sale si el cliente entrega un vehículo." },
-  { id: "tiempos", nombre: "🚗 Botón del coche (tiempos de entrega)", ayuda: "Campos: {cliente}, {desde} (Fecha Probable Disponibilidad), {hasta} (primer «max») y {acordada} (fecha de entrega acordada con el cliente)." },
+  { id: "tiempos", nombre: "🚗 Botón del coche (tiempos de entrega)", ayuda: "Campos: {cliente} (opcional), {desde} (Fecha Probable Disponibilidad), {hasta} (primer «max») y {acordada} (fecha de entrega acordada con el cliente)." },
 ];
 
 /** Las de origen; la de matriculación recoge el texto que ya se hubiera personalizado antes de existir esta lista. */

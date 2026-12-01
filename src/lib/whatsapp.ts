@@ -138,9 +138,9 @@ export const enlaceWhatsapp = (numero: string, texto: string): string => `https:
 /** Con qué «campo» se guarda el color del botón del coche (misma tabla que los sobres de las fechas). */
 export const CAMPO_WHATSAPP_TIEMPOS = "whatsapp_tiempos";
 
-export const PLANTILLA_TIEMPOS = `Buenas {cliente} que tal? La fecha estimada de tu nuevo coche es entre el {desde} y el {hasta}, es una estimación, así que es posible que varíe. Te iré informando según evolucione, que pases buen día 😊👍`;
+export const PLANTILLA_TIEMPOS = `Buenas que tal? La fecha estimada de tu nuevo coche es entre el {desde} y el {hasta}, es una estimación, así que es posible que varíe. Te iré informando según evolucione, que pases buen día 😊👍`;
 
-export const PLANTILLA_TIEMPOS_RETRASO = `Buenas {cliente} que tal? La fecha estimada de tu nuevo coche es entre el {desde} y el {hasta}, es una estimación, así que es posible que varíe. Estamos teniendo retrasos. Estamos reclamando todos los días a logística para que lo tengas lo antes posible. Te iré informando según evolucione, que pases buen día 😊👍`;
+export const PLANTILLA_TIEMPOS_RETRASO = `Buenas que tal? La fecha estimada de tu nuevo coche es entre el {desde} y el {hasta}, es una estimación, así que es posible que varíe. Estamos teniendo retrasos. Estamos reclamando todos los días a logística para que lo tengas lo antes posible. Te iré informando según evolucione, que pases buen día 😊👍`;
 
 /** Días por defecto de margen: si el «hasta» llega a menos de estos días de la fecha acordada con el cliente (o la pasa), se considera retraso. */
 export const MARGEN_RETRASO_POR_DEFECTO = 7;

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import AjustesSeguroWhatsapp from "@/components/admin/AjustesSeguroWhatsapp";
+import { Plegable } from "@/components/admin/estructura";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { usePreferencia } from "@/lib/preferencias";
@@ -15,6 +16,9 @@ export default function PanelWhatsapp() {
   const { mostrar, confirmar } = useToast();
   const [lista, guardarLista] = usePlantillasWa();
   const [b, setB] = useState<PlantillaWa | null>(null);
+  // Plantillas con el texto completo a la vista
+  const [abiertas, setAbiertas] = useState<string[]>([]);
+  const alternar = (id: string) => setAbiertas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]));
   const [margenGuardado, guardarMargen] = usePreferencia(CLAVE_MARGEN_RETRASO);
   const [margenEscrito, setMargenEscrito] = useState<string | null>(null);
   const margen = leerMargenRetraso(margenGuardado);
@@ -47,39 +51,49 @@ export default function PanelWhatsapp() {
         ))}
       </div>
 
-      {USOS_WA.map((u) => (
-        <div key={u.id} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <strong style={{ fontSize: "0.95rem" }}>{u.nombre}</strong>
-          {lista.filter((p) => p.uso === u.id).length === 0 && <span style={{ color: "var(--text-muted)", fontSize: "0.88rem" }}>Sin plantillas: el botón no podrá preparar el mensaje.</span>}
-          {lista
-            .filter((p) => p.uso === u.id)
-            .map((p) => (
-              <div key={p.id} className="glass-panel" style={{ padding: "10px 14px", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                <div style={{ flex: 1, minWidth: "220px" }}>
-                  <strong>{p.nombre}</strong>
-                  {p.uso === "tiempos" && (
-                    <span style={{ marginLeft: "8px", fontSize: "0.75rem", fontWeight: 700, color: p.condicion === "retraso" ? "var(--warning)" : "var(--text-muted)" }}>
-                      {p.condicion === "retraso" ? "⚠️ cuando hay riesgo de retraso" : "normal"}
-                    </span>
-                  )}
-                  <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "640px" }}>{p.texto.replace(/\s+/g, " ")}</div>
+      {USOS_WA.map((u) => {
+        const delUso = lista.filter((p) => p.uso === u.id);
+        return (
+          <Plegable key={u.id} id={`wa-plantillas-${u.id}`} titulo={u.nombre} resumen={`${delUso.length} ${delUso.length === 1 ? "plantilla" : "plantillas"}`}>
+            {delUso.length === 0 && <span style={{ color: "var(--text-muted)", fontSize: "0.88rem" }}>Sin plantillas: el botón no podrá preparar el mensaje.</span>}
+            {delUso.map((p) => {
+              const abierta = abiertas.includes(p.id);
+              return (
+                <div key={p.id} className="glass-panel" style={{ padding: "10px 14px", display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+                    <button type="button" onClick={() => alternar(p.id)} aria-expanded={abierta} title={abierta ? "Contraer el texto" : "Ver el texto completo"} style={{ all: "unset", cursor: "pointer", display: "flex", gap: "8px", alignItems: "center", flex: 1, minWidth: "220px" }}>
+                      <span aria-hidden="true" style={{ width: "1em", color: "var(--text-secondary)" }}>
+                        {abierta ? "▾" : "▸"}
+                      </span>
+                      <span style={{ minWidth: 0 }}>
+                        <strong>{p.nombre}</strong>
+                        {p.uso === "tiempos" && (
+                          <span style={{ marginLeft: "8px", fontSize: "0.75rem", fontWeight: 700, color: p.condicion === "retraso" ? "var(--warning)" : "var(--text-muted)" }}>
+                            {p.condicion === "retraso" ? "⚠️ cuando hay riesgo de retraso" : "normal"}
+                          </span>
+                        )}
+                        {!abierta && <div style={{ fontSize: "0.8rem", color: "var(--text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "640px" }}>{p.texto.replace(/\s+/g, " ")}</div>}
+                      </span>
+                    </button>
+                    <button type="button" className="btn btn-secondary" style={estiloBoton} title="Abre una copia para que la cambies y la guardes con otro nombre" onClick={() => setB({ ...p, id: idNuevoWa(), nombre: `${p.nombre} (copia)`.slice(0, 80) })}>
+                      📄 Duplicar
+                    </button>
+                    <button type="button" className="btn btn-secondary" style={estiloBoton} onClick={() => setB({ ...p })}>
+                      ✏️ Editar
+                    </button>
+                    <button type="button" className="btn btn-secondary" style={estiloBoton} onClick={() => void quitar(p)} aria-label={`Quitar ${p.nombre}`}>
+                      🗑️
+                    </button>
+                  </div>
+                  {abierta && <div style={{ whiteSpace: "pre-wrap", fontSize: "0.88rem", lineHeight: 1.45, color: "var(--text-secondary)", paddingLeft: "22px" }}>{p.texto}</div>}
                 </div>
-                <button type="button" className="btn btn-secondary" style={estiloBoton} title="Abre una copia para que la cambies y la guardes con otro nombre" onClick={() => setB({ ...p, id: idNuevoWa(), nombre: `${p.nombre} (copia)`.slice(0, 80) })}>
-                  📄 Duplicar
-                </button>
-                <button type="button" className="btn btn-secondary" style={estiloBoton} onClick={() => setB({ ...p })}>
-                  ✏️ Editar
-                </button>
-                <button type="button" className="btn btn-secondary" style={estiloBoton} onClick={() => void quitar(p)} aria-label={`Quitar ${p.nombre}`}>
-                  🗑️
-                </button>
-              </div>
-            ))}
-        </div>
-      ))}
+              );
+            })}
+          </Plegable>
+        );
+      })}
 
-      <div className="glass-panel" style={{ padding: "12px 16px", display: "flex", flexDirection: "column", gap: "8px" }}>
-        <strong style={{ fontSize: "0.92rem" }}>⚠️ Cuándo se propone el mensaje de retrasos</strong>
+      <Plegable id="wa-regla-retraso" titulo="⚠️ Cuándo se propone el mensaje de retrasos" resumen={`margen de ${margen} días`}>
         <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>
           Al pegar el texto del pedido se compara el final del rango («hasta») con la «Fecha de entrega cliente acordada». Si el «hasta» pasa de esa fecha o llega a menos
           de estos días, se propone la plantilla «cuando hay riesgo de retraso».
@@ -112,9 +126,11 @@ export default function PanelWhatsapp() {
             Guardar
           </button>
         </div>
-      </div>
+      </Plegable>
 
-      <AjustesSeguroWhatsapp />
+      <Plegable id="wa-seguro" titulo="🛡️ WhatsApp al compañero de los seguros" abiertoPorDefecto={false}>
+        <AjustesSeguroWhatsapp />
+      </Plegable>
       <div>
         <button
           type="button"
