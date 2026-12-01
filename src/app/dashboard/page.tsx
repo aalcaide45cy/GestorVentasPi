@@ -133,8 +133,7 @@ async function PanelActivo({ mesIso, userId, esAdmin, tiendaPredeterminadaId }: 
 
           ) : null,
         metricas: (
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          <SelectorMesDashboard mes={mesIso} actual={mesActual()} />
+          <SelectorMesDashboard mes={mesIso} actual={mesActual()}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
             <div className="glass-panel-interactive" style={estiloTarjeta}>
               <div style={estiloCabeceraTarjeta}>
@@ -236,7 +235,7 @@ async function PanelActivo({ mesIso, userId, esAdmin, tiendaPredeterminadaId }: 
               </div>
             </div>
           </div>
-          </div>
+          </SelectorMesDashboard>
         ),
         documentos: (
           <DocumentosDashboard marcas={datos.marcasCatalogo} tiposVenta={datos.tiposVenta} vendedores={datos.vendedores} idUsuario={userId} esAdmin={esAdmin} />
