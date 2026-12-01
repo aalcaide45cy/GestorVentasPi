@@ -70,6 +70,14 @@ interface Props {
 }
 
 const textoOVacio = (v: string) => v.trim() || null;
+/** Céntimos → «20000,00» para escribirlo en el formulario. */
+const eurosATexto = (c: number | null): string => (c === null ? "" : (c / 100).toFixed(2).replace(".", ","));
+/** «20.000,00», «20000» o «20000,5» → céntimos (null si está vacío o no es un importe). */
+function textoACentimos(t: string): number | null {
+  const limpio = t.trim().replace(/[€\s]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(limpio)) return null;
+  return Math.round(Number(limpio) * 100);
+}
 const cadena = (n: number | null | undefined) => (n ? String(n) : "");
 
 /** «Editar Expediente»: cliente, vehículo, fechas y comisionamiento. */
@@ -257,6 +265,11 @@ function FormularioEditarExpediente({
   const [comentarios, setComentarios] = useState(
     ini("comentarios", expediente.comentarios ?? ""),
   );
+  // Vehículo de retoma (usado que deja el cliente como parte del pago). El valor se escribe en euros.
+  const [retomaMat, setRetomaMat] = useState(ini("retomaMat", expediente.retoma_matricula ?? ""));
+  const [retomaVin, setRetomaVin] = useState(ini("retomaVin", expediente.retoma_vin ?? ""));
+  const [retomaVeh, setRetomaVeh] = useState(ini("retomaVeh", expediente.retoma_vehiculo ?? ""));
+  const [retomaValor, setRetomaValor] = useState(ini("retomaValor", eurosATexto(expediente.retoma_valor_centimos ?? null)));
   const [cobradoOtraFecha, setCobradoOtraFecha] = useState(
     ini("cobradoOtraFecha", expediente.cobrado_otra_fecha),
   );
@@ -369,6 +382,10 @@ function FormularioEditarExpediente({
       matricula !== (expediente.matricula ?? "") ||
       vin !== (expediente.vin ?? "") ||
       comentarios !== (expediente.comentarios ?? "") ||
+      retomaMat !== (expediente.retoma_matricula ?? "") ||
+      retomaVin !== (expediente.retoma_vin ?? "") ||
+      retomaVeh !== (expediente.retoma_vehiculo ?? "") ||
+      retomaValor !== eurosATexto(expediente.retoma_valor_centimos ?? null) ||
       deshabilitado !== expediente.deshabilitado ||
       JSON.stringify(com) !== comOriginal
     );
@@ -493,6 +510,20 @@ function FormularioEditarExpediente({
     if (c.fExp) setFExp(c.fExp);
     if (c.fEntrega) setFEntrega(c.fEntrega);
     if (c.fMat) setFMat(c.fMat);
+    if (c.retoma) {
+      // El pedido lleva un vehículo a cambio: se anota en el expediente (matrícula, vehículo y valor) y se marca con el apunte «VO de retoma»
+      if (c.retoma.matricula) setRetomaMat(c.retoma.matricula);
+      if (c.retoma.vin) setRetomaVin(c.retoma.vin);
+      if (c.retoma.vehiculo) setRetomaVeh(c.retoma.vehiculo);
+      if (c.retoma.valorCentimos != null) setRetomaValor(eurosATexto(c.retoma.valorCentimos));
+      const detalle = [c.retoma.matricula ? `Matrícula ${c.retoma.matricula}.` : "", c.retoma.texto ?? ""].filter(Boolean).join(" ");
+      await fetch("/api/expedientes/apuntes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accion: "vo_retoma", id_expediente: expediente.id_expediente, detalle: detalle || null }),
+      }).catch(() => undefined);
+      setVersionAdjuntos((v) => v + 1);
+    }
     const dc = c.datosCliente;
     if (dc.fechaNacimiento && c.cliente.modo !== "existente")
       setFechaNacimiento(dc.fechaNacimiento);
@@ -678,6 +709,10 @@ function FormularioEditarExpediente({
         matricula: matricula || null,
         vin: vin || null,
         comentarios: comentarios.trim() || null,
+        retoma_matricula: retomaMat.trim().toUpperCase().replace(/\s+/g, "") || null,
+        retoma_vin: retomaVin.trim().toUpperCase().replace(/\s+/g, "") || null,
+        retoma_vehiculo: retomaVeh.trim() || null,
+        retoma_valor_centimos: textoACentimos(retomaValor),
         // Sin fecha de cobro la casilla no se guarda (se señala el campo para que se complete)
         cobrado_otra_fecha: cobradoOtraFecha && !!fCobrado,
         fecha_cobrado: cobradoOtraFecha ? fCobrado || null : null,
@@ -840,6 +875,10 @@ function FormularioEditarExpediente({
       matricula,
       vin,
       comentarios,
+      retomaMat,
+      retomaVin,
+      retomaVeh,
+      retomaValor,
       cobradoOtraFecha,
       fCobrado,
       deshabilitado,
@@ -1803,6 +1842,44 @@ function FormularioEditarExpediente({
             )}
           >
             <ApuntesExpediente idExpediente={expediente.id_expediente} sinTitulo />
+          </SeccionPlegable>
+
+          {/* VEHÍCULO DE RETOMA */}
+          <SeccionPlegable
+            id="retoma"
+            cabecera={titulo(
+              "var(--info)",
+              <>
+                <path d="M17 1l4 4-4 4" />
+                <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                <path d="M7 23l-4-4 4-4" />
+                <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+              </>,
+              "Vehículo de retoma (Reprise)",
+            )}
+          >
+            <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+              El usado que deja el cliente como parte del pago. Se rellena solo al leer un pedido que lo lleva, y se puede corregir a mano.
+            </span>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px", marginTop: "10px" }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Matrícula</label>
+                <input className="form-input" value={retomaMat} onChange={(e) => setRetomaMat(e.target.value)} maxLength={50} placeholder="1234ABC" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Bastidor</label>
+                <input className="form-input" value={retomaVin} onChange={(e) => setRetomaVin(e.target.value)} maxLength={100} />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Marca y modelo</label>
+                <input className="form-input" value={retomaVeh} onChange={(e) => setRetomaVeh(e.target.value)} maxLength={200} placeholder="Ej. Renault Arkana 1.6 E-Tech" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Valor de la valoración (€)</label>
+                <input className="form-input" value={retomaValor} onChange={(e) => setRetomaValor(e.target.value)} inputMode="decimal" placeholder="Ej. 20000,00" />
+                {textoACentimos(retomaValor) === null && retomaValor.trim() !== "" && <span style={{ color: "var(--danger)", fontSize: "0.8rem" }}>No parece un importe válido.</span>}
+              </div>
+            </div>
           </SeccionPlegable>
 
           {/* FECHAS */}

@@ -40,7 +40,7 @@ export const esquemaItemCreacion = z.object({
     tipoPedido: z.enum(["nuevo", "usado"]).nullish(),
     avisos: z.array(z.string().max(600)).max(40),
     /** Vehículo de retoma que lleva el pedido (matrícula y texto): deja en el expediente el apunte «VO de retoma». */
-    retoma: z.object({ matricula: texto, texto }).nullish(),
+    retoma: z.object({ matricula: texto, texto, vin: texto.optional(), vehiculo: texto.optional(), valorCentimos: z.number().int().min(0).max(100_000_000).nullish() }).nullish(),
   }),
   /** Marca, modelo y forma de pago elegidos al soltar el pedido sobre un botón de acceso rápido. */
   eleccion: z.object({ idModelo: z.number().int().positive().nullable(), idTipoVenta: z.number().int().positive(), estadoNombre: z.string().max(60).nullish() }).nullish(),
@@ -116,6 +116,10 @@ async function crearUno(ej: Ejecutor, usuario: UsuarioActual, item: ItemCreacion
       matricula: d.matricula ?? undefined,
       fecha_expediente: fecha,
       fecha_entrega: d.fechaEntrega ?? undefined,
+      retoma_matricula: d.retoma?.matricula || undefined,
+      retoma_vin: d.retoma?.vin || undefined,
+      retoma_vehiculo: d.retoma?.vehiculo || undefined,
+      retoma_valor_centimos: d.retoma?.valorCentimos ?? undefined,
     },
   });
   if (d.retoma) await anadirVoRetoma(ej, usuario, creado.id_expediente, [d.retoma.matricula ? `Matrícula ${d.retoma.matricula}.` : "", d.retoma.texto ?? ""].filter(Boolean).join(" ") || null).catch(() => null);

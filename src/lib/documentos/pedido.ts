@@ -64,7 +64,7 @@ export interface DatosPedido {
   /** false si el documento no tiene pinta de pedido (otro PDF con datos de un cliente): no debe crear ni adjuntarse a nada. */
   esPedido: boolean;
   /** Vehículo de retoma (usado que deja el cliente), de la sección «Valoración VO»: su matrícula nunca es la del coche vendido. */
-  retoma: { matricula: string | null; vin: string | null; texto: string | null } | null;
+  retoma: { matricula: string | null; vin: string | null; texto: string | null; /** Marca y modelo del usado, tal como lo describe la valoración. */ vehiculo?: string | null; /** Lo que se paga por el usado (valor de la valoración), en céntimos. */ valorCentimos?: number | null } | null;
   avisos: string[];
 }
 
@@ -351,7 +351,16 @@ export function parsearPedido(texto: string, catalogo: CatalogoPedido): DatosPed
     const vinRetoma = sinAcentos(cuerpo.join("\n")).match(/(?<![A-Z0-9])([A-HJ-NPR-Z0-9]{17})(?![A-Z0-9])/)?.[1] ?? null;
     const matriculaRetoma = sinE(cuerpo.flatMap((l) => matriculasEnTexto(sinBastidores(l)))[0] ?? null);
     const resumen = cuerpo.map((l) => l.replace(/\s{2,}-?[\d.]+,\d{2}\s*€?\s*$/, "").replace(/\s{2,}/g, " ").trim()).filter(Boolean).slice(0, 3).join(" · ").slice(0, 140) || null;
-    retoma = { matricula: matriculaRetoma, vin: vinRetoma, texto: resumen };
+    // El vehículo: la línea con la matrícula (o la primera que no sea el título), sin el importe, el título ni la matrícula
+    const quitarTitulo = (l: string) => l.replace(/^(?:FICHA\s+DE\s+)?(?:valoraci[oó]n|tasaci[oó]n)(?:\s+VO)?\s*/i, "").replace(/\s{2,}-?[\d.]+,\d{2}\s*€?\s*$/, "").replace(/\s*[-–]\s*matr[ií]cula\s+\S+/i, "").replace(/\s{2,}/g, " ").trim();
+    const lineaVehiculo = (matriculaRetoma ? cuerpo.find((l) => l.toUpperCase().replace(/\s/g, "").includes(matriculaRetoma)) : undefined) ?? cuerpo.find((l) => quitarTitulo(l).length > 3 && !/^(pendiente|precio|el momento|ficha)/i.test(quitarTitulo(l)));
+    const vehiculo = lineaVehiculo ? quitarTitulo(lineaVehiculo).slice(0, 200) || null : null;
+    const importe = cuerpo.join("\n").match(/-?\s?(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})\s*€/);
+    const valorCentimos = importe ? Number(importe[1].replace(/\./g, "")) * 100 + Number(importe[2]) : null;
+    retoma = { matricula: matriculaRetoma, vin: vinRetoma, texto: resumen, vehiculo, valorCentimos };
+  } else if (/\bACCION\s+REPRISE\b/.test(sinAcentos(texto))) {
+    // Sin sección de valoración pero con la promoción de recompra: se anota igualmente que hay retoma (sin datos del usado)
+    retoma = { matricula: null, vin: null, texto: "Promoción «Acción Reprise»: el pedido no trae la valoración del usado", vehiculo: null, valorCentimos: null };
   }
 
   let dni = estructura?.dni ?? null;

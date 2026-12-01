@@ -271,6 +271,11 @@ export const expedientes = pgTable(
     fechaEntrega: date("fecha_entrega"),
     /** Hora de la entrega (HH:MM), opcional. */
     horaEntrega: varchar("hora_entrega", { length: 5 }),
+    /** Vehículo de retoma (usado que deja el cliente como parte del pago, «Reprise»): matrícula, bastidor, marca y modelo, y lo que se paga por él (céntimos). */
+    retomaMatricula: varchar("retoma_matricula", { length: 50 }),
+    retomaVin: varchar("retoma_vin", { length: 100 }),
+    retomaVehiculo: varchar("retoma_vehiculo", { length: 200 }),
+    retomaValorCentimos: integer("retoma_valor_centimos"),
     fechaRci: date("fecha_rci"),
     fechaFacturacion: date("fecha_facturacion"),
     /** Notas libres sobre el expediente. */

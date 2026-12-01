@@ -33,6 +33,11 @@ const camposComunes = {
   matricula: textoOpcional(50).optional(),
   vin: textoOpcional(100).optional(),
   comentarios: textoOpcional(5000).optional(),
+  // Vehículo de retoma (usado que deja el cliente): matrícula, bastidor, marca y modelo y valor de la valoración (céntimos)
+  retoma_matricula: textoOpcional(50).optional(),
+  retoma_vin: textoOpcional(100).optional(),
+  retoma_vehiculo: textoOpcional(200).optional(),
+  retoma_valor_centimos: z.number().int().min(0).max(100_000_000).nullable().optional(),
   cobrado_otra_fecha: booleano,
   ...camposFecha,
 };
@@ -149,6 +154,10 @@ export function aDto(e: FilaExpediente): ExpedienteDto {
     matricula: e.matricula,
     vin: e.vin,
     comentarios: e.comentarios,
+    retoma_matricula: e.retomaMatricula,
+    retoma_vin: e.retomaVin,
+    retoma_vehiculo: e.retomaVehiculo,
+    retoma_valor_centimos: e.retomaValorCentimos,
     cobrado_otra_fecha: e.cobradoOtraFecha,
     fecha_cobrado: e.fechaCobrado,
     comision_cobrada: e.comisionCobrada,

@@ -50,6 +50,8 @@ export interface CambiosDelPedido {
   fExp?: string;
   fEntrega?: string;
   fMat?: string;
+  /** Vehículo de retoma que lleva el pedido: se anota en el expediente. */
+  retoma?: { matricula: string | null; vin: string | null; texto: string | null; vehiculo: string | null; valorCentimos: number | null };
   cliente: EleccionCliente;
   /** Con «mantener»: los datos que se añaden al cliente actual. Con «nuevo»: todos los del cliente nuevo. */
   datosCliente: {
@@ -363,6 +365,15 @@ export default function ModalPedidoEnExpediente({
       if (por(filas[4])) cambios.fExp = texto.fExp;
       if (por(filas[5])) cambios.fEntrega = texto.fEntrega;
       if (por(filas[6])) cambios.fMat = texto.fMat;
+      // La retoma siempre se anota (no cambia nada del coche vendido)
+      if (d.retoma)
+        cambios.retoma = {
+          matricula: d.retoma.matricula,
+          vin: d.retoma.vin,
+          texto: d.retoma.texto,
+          vehiculo: d.retoma.vehiculo ?? null,
+          valorCentimos: d.retoma.valorCentimos ?? null,
+        };
       if (cliente.modo === "nuevo")
         cambios.datosCliente = {
           dni: texto.dni.trim() || undefined,
@@ -684,7 +695,7 @@ export default function ModalPedidoEnExpediente({
               🔁 <strong>Lleva vehículo de retoma</strong>
               {d.retoma.matricula ? ` (matrícula ${d.retoma.matricula})` : ""}
               {d.retoma.texto ? `: ${d.retoma.texto}` : ""}. Esa matrícula no se
-              usa en el expediente.
+              usa como la del coche vendido: se anotará en el apartado «Vehículo de retoma» del expediente.
             </div>
           )}
           <strong style={{ fontSize: "0.95rem" }}>Vehículo y venta</strong>

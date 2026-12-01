@@ -172,6 +172,18 @@ describe("retoma (vehículo usado que deja el cliente) y tipo de pedido", () => 
     expect(d.avisos.join(" ")).toContain("vehículo de retoma");
   });
 
+  it("de la valoración saca también el vehículo y lo que se paga por él", () => {
+    const val = ["Valoración VO", "RENAULT Arkana 1.6 E-Tech Esprit Alpine 105kW - Matrícula 1234BCD", "-20.000,00 €", "Pendiente de tasación definitiva del vehículo por parte del concesionario."];
+    const d = parsearPedido([...base, ...val, ...final].join("\n"), catalogo);
+    expect(d.retoma).toMatchObject({ matricula: "1234BCD", vehiculo: "RENAULT Arkana 1.6 E-Tech Esprit Alpine 105kW", valorCentimos: 2000000 });
+  });
+
+  it("con la promoción «ACCION REPRISE» pero sin valoración, se anota que hay retoma sin datos", () => {
+    const d = parsearPedido([...base, "Promociones:  ACCION REPRISE", ...final].join("\n"), catalogo);
+    expect(d.retoma).toMatchObject({ matricula: null, valorCentimos: null });
+    expect(d.retoma?.texto).toContain("Reprise");
+  });
+
   it("sin sección de valoración no hay retoma, y un pedido nuevo nunca lleva matrícula", () => {
     const d = parsearPedido([...base, "Matrícula: 5678 FGH", ...final].join("\n"), catalogo);
     expect(d.retoma).toBeNull();

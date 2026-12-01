@@ -110,6 +110,12 @@ export interface ExpedienteDto {
   matricula: string | null;
   vin: string | null;
   comentarios?: string | null;
+  /** Vehículo de retoma (usado que deja el cliente como parte del pago). */
+  retoma_matricula?: string | null;
+  retoma_vin?: string | null;
+  retoma_vehiculo?: string | null;
+  /** Lo que se paga por el usado, en céntimos. */
+  retoma_valor_centimos?: number | null;
   cobrado_otra_fecha: boolean;
   fecha_cobrado: string | null;
   comision_cobrada: boolean;

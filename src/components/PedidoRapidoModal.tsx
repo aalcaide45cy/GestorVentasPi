@@ -267,6 +267,11 @@ export default function PedidoRapidoModal({ item, marcas, tiposVenta, vendedorId
             matricula: activo("matricula") ? (valores.matricula ?? undefined) : undefined,
             fecha_expediente: activo("fecha") ? (valores.fecha ?? undefined) : undefined,
             fecha_entrega: activo("entrega") ? (valores.entrega ?? undefined) : undefined,
+            // El vehículo de retoma del pedido queda anotado en el expediente
+            retoma_matricula: d.retoma?.matricula ?? undefined,
+            retoma_vin: d.retoma?.vin ?? undefined,
+            retoma_vehiculo: d.retoma?.vehiculo ?? undefined,
+            retoma_valor_centimos: d.retoma?.valorCentimos ?? undefined,
           },
         },
       });
