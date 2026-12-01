@@ -12,9 +12,10 @@ import {
 } from "@/lib/correo";
 import { marcarCorreoEnviado, useCorreoEnviado } from "@/lib/correo-enviados";
 import { usePreferencia, CLAVE_TELEFONO_DOBLE_CLIC } from "@/lib/preferencias";
-import { CAMPO_WHATSAPP, CAMPO_WHATSAPP_SEGURO } from "@/lib/whatsapp";
+import { CAMPO_WHATSAPP, CAMPO_WHATSAPP_SEGURO, CAMPO_WHATSAPP_TIEMPOS } from "@/lib/whatsapp";
 import ModalWhatsappSeguro from "./ModalWhatsappSeguro";
 import ModalWhatsapp from "./ModalWhatsapp";
+import ModalWhatsappTiempos from "./ModalWhatsappTiempos";
 import { llamar } from "@/components/comisiones/api";
 import { VistaPrevia } from "@/components/documentos/VisorAdjuntos";
 import type { AdjuntoDto } from "@/lib/servicios/adjuntos";
@@ -436,6 +437,10 @@ export function CeldaFecha({
   const conSeguro = campo === "fecha_matriculacion" && !soloSobre;
   const seguroEn = useCorreoEnviado(CAMPO_WHATSAPP_SEGURO, exp.id_expediente, conSeguro);
   const [verSeguro, setVerSeguro] = useState(false);
+  // El coche 🚗 de la fecha de expediente: WhatsApp con los tiempos de entrega
+  const conTiempos = campo === "fecha_expediente";
+  const tiemposEn = useCorreoEnviado(CAMPO_WHATSAPP_TIEMPOS, exp.id_expediente, conTiempos);
+  const [verTiempos, setVerTiempos] = useState(false);
   const pulsarSobre = async (
     clave: string = campo,
     config = cfg,
@@ -664,6 +669,27 @@ export function CeldaFecha({
               </svg>
             </button>
           )}
+          {conTiempos && (
+            <button
+              type="button"
+              onClick={() => setVerTiempos(true)}
+              style={estiloIcono(tiemposEn ? "rgba(34, 197, 94, 0.2)" : "rgba(59, 130, 246, 0.08)")}
+              title={
+                tiemposEn
+                  ? `WhatsApp de tiempos de entrega preparado el ${new Date(tiemposEn).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}. Pulsa para volver a abrirlo o ponerlo en azul.`
+                  : "Enviar un WhatsApp al cliente con los tiempos de entrega de su coche"
+              }
+              aria-label="WhatsApp de tiempos de entrega"
+              className="glass-panel-interactive"
+            >
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={tiemposEn ? "#16a34a" : "#3b82f6"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 17H3v-5l2-5h12l3 5v5h-2" />
+                <path d="M3 12h18" />
+                <circle cx="7.5" cy="17" r="2" />
+                <circle cx="16.5" cy="17" r="2" />
+              </svg>
+            </button>
+          )}
           {conSeguro && (
             <button
               type="button"
@@ -697,6 +723,7 @@ export function CeldaFecha({
         </div>
       </div>
       {pagoRci && <VistaPrevia adjunto={pagoRci} alCerrar={() => setPagoRci(null)} />}
+      {verTiempos && <ModalWhatsappTiempos exp={exp} alCerrar={() => setVerTiempos(false)} />}
       {verSeguro && <ModalWhatsappSeguro exp={exp} alCerrar={() => setVerSeguro(false)} />}
       {verWhatsapp && <ModalWhatsapp exp={exp} alCerrar={() => setVerWhatsapp(false)} />}
       {escribiendo && (

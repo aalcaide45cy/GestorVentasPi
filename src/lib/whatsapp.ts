@@ -132,3 +132,40 @@ export function numeroWhatsapp(telefono: string): string {
 }
 
 export const enlaceWhatsapp = (numero: string, texto: string): string => `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+
+/* ---------------- Tiempos de entrega (botón del coche 🚗 en la fecha de expediente) ---------------- */
+
+export const CLAVE_TIEMPOS_PLANTILLA = "exp-whatsapp-tiempos-plantilla";
+/** Con qué «campo» se guarda el color del botón del coche (misma tabla que los sobres de las fechas). */
+export const CAMPO_WHATSAPP_TIEMPOS = "whatsapp_tiempos";
+
+export const PLANTILLA_TIEMPOS = `Buenas {cliente} que tal? La fecha estimada de tu nuevo coche es entre el {desde} y el {hasta}, es una estimación, así que es posible que varíe. Te iré informando según evolucione, que pases buen día 😊👍`;
+
+const FECHA = String.raw`(\d{1,2}\/\d{1,2}\/\d{4})`;
+
+/**
+ * Saca del texto pegado del pedido (Intranet) las dos fechas del mensaje: «desde» es la «Fecha Probable Disponibilidad» (si no está, el primer «min»)
+ * y «hasta» es el primer «max». Si no encuentra alguna, la deja vacía.
+ */
+export function extraerFechasPedido(texto: string): { desde: string; hasta: string } {
+  const buscar = (re: RegExp) => re.exec(texto)?.[1] ?? "";
+  const desde = buscar(new RegExp(String.raw`Fecha\s+Probable\s+Disponibilidad(?:\s|&#x9;|:)*${FECHA}`, "i")) || buscar(new RegExp(String.raw`\bmin\s+${FECHA}`, "i"));
+  const hasta = buscar(new RegExp(String.raw`\bmax\s+${FECHA}`, "i"));
+  return { desde, hasta };
+}
+
+/** Rellena la plantilla de tiempos. Lo que falta se queda como «{dato}» para que se vea y se pueda escribir a mano; `faltan` lo avisa. */
+export function redactarTiempos(plantilla: string, datos: { cliente: string; desde: string; hasta: string }): { texto: string; faltan: string[] } {
+  const nombres: Record<string, string> = { cliente: "nombre del cliente", desde: "fecha «desde»", hasta: "fecha «hasta»" };
+  const faltan = new Set<string>();
+  const texto = plantilla.replace(/\r/g, "").replace(/\{(\w+)\}/g, (t, clave: string) => {
+    if (!(clave in nombres)) return t;
+    const valor = (datos[clave as keyof typeof datos] ?? "").trim();
+    if (!valor) {
+      faltan.add(nombres[clave]);
+      return t;
+    }
+    return valor;
+  });
+  return { texto: texto.trim(), faltan: [...faltan] };
+}
