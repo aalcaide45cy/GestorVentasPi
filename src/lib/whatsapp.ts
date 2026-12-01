@@ -135,28 +135,54 @@ export const enlaceWhatsapp = (numero: string, texto: string): string => `https:
 
 /* ---------------- Tiempos de entrega (botón del coche 🚗 en la fecha de expediente) ---------------- */
 
-export const CLAVE_TIEMPOS_PLANTILLA = "exp-whatsapp-tiempos-plantilla";
 /** Con qué «campo» se guarda el color del botón del coche (misma tabla que los sobres de las fechas). */
 export const CAMPO_WHATSAPP_TIEMPOS = "whatsapp_tiempos";
 
 export const PLANTILLA_TIEMPOS = `Buenas {cliente} que tal? La fecha estimada de tu nuevo coche es entre el {desde} y el {hasta}, es una estimación, así que es posible que varíe. Te iré informando según evolucione, que pases buen día 😊👍`;
 
+export const PLANTILLA_TIEMPOS_RETRASO = `Buenas {cliente} que tal? La fecha estimada de tu nuevo coche es entre el {desde} y el {hasta}, es una estimación, así que es posible que varíe. Estamos teniendo retrasos. Estamos reclamando todos los días a logística para que lo tengas lo antes posible. Te iré informando según evolucione, que pases buen día 😊👍`;
+
+/** Días por defecto de margen: si el «hasta» llega a menos de estos días de la fecha acordada con el cliente (o la pasa), se considera retraso. */
+export const MARGEN_RETRASO_POR_DEFECTO = 7;
+
 const FECHA = String.raw`(\d{1,2}\/\d{1,2}\/\d{4})`;
+const ESPACIO = String.raw`(?:\s|&#x9;|:)*`;
 
 /**
- * Saca del texto pegado del pedido (Intranet) las dos fechas del mensaje: «desde» es la «Fecha Probable Disponibilidad» (si no está, el primer «min»)
- * y «hasta» es el primer «max». Si no encuentra alguna, la deja vacía.
+ * Saca del texto pegado del pedido (Intranet) las fechas del mensaje: «desde» es la «Fecha Probable Disponibilidad» (si no está, el primer «min»),
+ * «hasta» es el primer «max» y «acordada» la «Fecha de entrega cliente acordada». Las que no encuentra se quedan vacías.
  */
-export function extraerFechasPedido(texto: string): { desde: string; hasta: string } {
+export function extraerFechasPedido(texto: string): { desde: string; hasta: string; acordada: string } {
   const buscar = (re: RegExp) => re.exec(texto)?.[1] ?? "";
-  const desde = buscar(new RegExp(String.raw`Fecha\s+Probable\s+Disponibilidad(?:\s|&#x9;|:)*${FECHA}`, "i")) || buscar(new RegExp(String.raw`\bmin\s+${FECHA}`, "i"));
+  const desde = buscar(new RegExp(String.raw`Fecha\s+Probable\s+Disponibilidad${ESPACIO}${FECHA}`, "i")) || buscar(new RegExp(String.raw`\bmin\s+${FECHA}`, "i"));
   const hasta = buscar(new RegExp(String.raw`\bmax\s+${FECHA}`, "i"));
-  return { desde, hasta };
+  const acordada = buscar(new RegExp(String.raw`Fecha\s+de\s+entrega\s+cliente\s+acordada${ESPACIO}${FECHA}`, "i"));
+  return { desde, hasta, acordada };
 }
 
-/** Rellena la plantilla de tiempos. Lo que falta se queda como «{dato}» para que se vea y se pueda escribir a mano; `faltan` lo avisa. */
-export function redactarTiempos(plantilla: string, datos: { cliente: string; desde: string; hasta: string }): { texto: string; faltan: string[] } {
-  const nombres: Record<string, string> = { cliente: "nombre del cliente", desde: "fecha «desde»", hasta: "fecha «hasta»" };
+/** «dd/mm/aaaa» a fecha (null si no es una fecha). */
+export function fechaDeTexto(t: string): Date | null {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t.trim());
+  if (!m) return null;
+  const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  return d.getMonth() === Number(m[2]) - 1 ? d : null;
+}
+
+/**
+ * ¿Hay riesgo de retraso? Sí si el final del rango («hasta») pasa de la fecha acordada con el cliente o llega a menos de `margen` días de ella.
+ * `dias` es lo que falta del «hasta» a la acordada (negativo si la pasa). Sin las dos fechas, no se puede saber (`retraso` es null).
+ */
+export function evaluarRetraso(hasta: string, acordada: string, margen: number): { retraso: boolean | null; dias: number | null } {
+  const h = fechaDeTexto(hasta);
+  const a = fechaDeTexto(acordada);
+  if (!h || !a) return { retraso: null, dias: null };
+  const dias = Math.round((a.getTime() - h.getTime()) / 86_400_000);
+  return { retraso: dias <= margen, dias };
+}
+
+/** Rellena un texto con {cliente}, {desde}, {hasta} y {acordada}. Lo que falta se queda como «{dato}» para que se vea y se pueda escribir a mano; `faltan` lo avisa. */
+export function redactarTiempos(plantilla: string, datos: { cliente: string; desde: string; hasta: string; acordada: string }): { texto: string; faltan: string[] } {
+  const nombres: Record<string, string> = { cliente: "nombre del cliente", desde: "fecha «desde»", hasta: "fecha «hasta»", acordada: "fecha acordada con el cliente" };
   const faltan = new Set<string>();
   const texto = plantilla.replace(/\r/g, "").replace(/\{(\w+)\}/g, (t, clave: string) => {
     if (!(clave in nombres)) return t;

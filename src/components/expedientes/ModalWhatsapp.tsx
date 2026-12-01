@@ -6,8 +6,8 @@ import { useToast } from "@/components/Toast";
 import { cambiarSobre, useCorreoEnviado } from "@/lib/correo-enviados";
 import { formatDate } from "@/lib/date-utils";
 import type { ExpedienteDto } from "@/lib/dto";
-import { usePreferencia } from "@/lib/preferencias";
-import { CAMPO_WHATSAPP, CLAVE_PLANTILLA_WHATSAPP, PLANTILLA_WHATSAPP, enlaceWhatsapp, numeroWhatsapp, redactarWhatsapp } from "@/lib/whatsapp";
+import { CAMPO_WHATSAPP, PLANTILLA_WHATSAPP, enlaceWhatsapp, numeroWhatsapp, redactarWhatsapp } from "@/lib/whatsapp";
+import { plantillaPropuesta, usePlantillasWa } from "@/lib/whatsapp-plantillas";
 
 /** ¿El cliente entrega un vehículo? Lo dice el semáforo «VO de retoma» del expediente («Con VO»). */
 const tieneRetoma = (e: ExpedienteDto): boolean => (e.apuntes ?? []).some((a) => /retoma/i.test(a.titulo) && (a.estado_semaforo ?? 0) > 0);
@@ -15,7 +15,10 @@ const tieneRetoma = (e: ExpedienteDto): boolean => (e.apuntes ?? []).some((a) =>
 /** Vista previa del WhatsApp al cliente: se puede retocar y se abre WhatsApp con el texto ya escrito (el envío lo pulsa la persona). */
 export default function ModalWhatsapp({ exp, alCerrar }: { exp: ExpedienteDto; alCerrar: () => void }) {
   const { mostrar } = useToast();
-  const [plantilla] = usePreferencia(CLAVE_PLANTILLA_WHATSAPP);
+  const [plantillas] = usePlantillasWa();
+  const delUso = plantillas.filter((p) => p.uso === "matricula");
+  const [elegida, setElegida] = useState<string | null>(null);
+  const plantilla = (delUso.find((p) => p.id === elegida) ?? plantillaPropuesta(plantillas, "matricula", null))?.texto;
   const [conRetoma, setConRetoma] = useState(() => tieneRetoma(exp));
   // Lo retocado a mano; mientras sea null se muestra lo redactado con la plantilla
   const [retocado, setRetocado] = useState<string | null>(null);
@@ -68,6 +71,18 @@ export default function ModalWhatsapp({ exp, alCerrar }: { exp: ExpedienteDto; a
       </div>
       {!numero && <div style={{ color: "var(--danger)", fontSize: "0.88rem" }}>⚠️ El cliente no tiene un móvil válido: ponlo en su ficha.</div>}
       {redactado.faltan.length > 0 && <div style={{ color: "var(--warning)", fontSize: "0.88rem" }}>⚠️ Falta: {redactado.faltan.join(", ")}. Esas líneas no salen en el mensaje.</div>}
+      {delUso.length > 1 && (
+        <label style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "0.9rem" }}>
+          Plantilla
+          <select className="form-input" value={(delUso.find((p) => p.id === elegida) ?? plantillaPropuesta(plantillas, "matricula", null))?.id ?? ""} onChange={(e) => { setElegida(e.target.value); setRetocado(null); }} style={{ width: "auto" }}>
+            {delUso.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "0.9rem", cursor: "pointer" }}>
         <input
           type="checkbox"

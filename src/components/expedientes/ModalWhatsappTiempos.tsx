@@ -6,7 +6,8 @@ import { useToast } from "@/components/Toast";
 import { cambiarSobre, useCorreoEnviado } from "@/lib/correo-enviados";
 import type { ExpedienteDto } from "@/lib/dto";
 import { usePreferencia } from "@/lib/preferencias";
-import { CAMPO_WHATSAPP_TIEMPOS, CLAVE_TIEMPOS_PLANTILLA, PLANTILLA_TIEMPOS, enlaceWhatsapp, extraerFechasPedido, numeroWhatsapp, redactarTiempos } from "@/lib/whatsapp";
+import { CLAVE_MARGEN_RETRASO, leerMargenRetraso, plantillaPropuesta, usePlantillasWa } from "@/lib/whatsapp-plantillas";
+import { CAMPO_WHATSAPP_TIEMPOS, PLANTILLA_TIEMPOS, enlaceWhatsapp, evaluarRetraso, extraerFechasPedido, numeroWhatsapp, redactarTiempos } from "@/lib/whatsapp";
 
 /**
  * WhatsApp al cliente con los tiempos de entrega: se pega el texto del pedido (Intranet), se sacan las dos fechas y se rellena el mensaje.
@@ -14,7 +15,12 @@ import { CAMPO_WHATSAPP_TIEMPOS, CLAVE_TIEMPOS_PLANTILLA, PLANTILLA_TIEMPOS, enl
  */
 export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: ExpedienteDto; alCerrar: () => void }) {
   const { mostrar } = useToast();
-  const [plantilla] = usePreferencia(CLAVE_TIEMPOS_PLANTILLA);
+  const [plantillas] = usePlantillasWa();
+  const [margenGuardado] = usePreferencia(CLAVE_MARGEN_RETRASO);
+  const margen = leerMargenRetraso(margenGuardado);
+  // Plantilla elegida a mano; mientras sea null se propone la que toca según el riesgo de retraso
+  const [elegida, setElegida] = useState<string | null>(null);
+  const [acordadaMano, setAcordadaMano] = useState<string | null>(null);
   const [pegado, setPegado] = useState("");
   // Fechas escritas a mano; mientras sean null se usan las sacadas del texto pegado
   const [desdeMano, setDesdeMano] = useState<string | null>(null);
@@ -24,7 +30,11 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
   const sacadas = useMemo(() => extraerFechasPedido(pegado), [pegado]);
   const desde = desdeMano ?? sacadas.desde;
   const hasta = hastaMano ?? sacadas.hasta;
-  const redactado = redactarTiempos(plantilla?.trim() ? plantilla : PLANTILLA_TIEMPOS, { cliente: exp.cliente?.nombre ?? "", desde, hasta });
+  const acordada = acordadaMano ?? sacadas.acordada;
+  const riesgo = evaluarRetraso(hasta, acordada, margen);
+  const delUso = plantillas.filter((p) => p.uso === "tiempos");
+  const usada = delUso.find((p) => p.id === elegida) ?? plantillaPropuesta(plantillas, "tiempos", riesgo.retraso);
+  const redactado = redactarTiempos(usada?.texto ?? PLANTILLA_TIEMPOS, { cliente: exp.cliente?.nombre ?? "", desde, hasta, acordada });
   const texto = retocado ?? redactado.texto;
   const telefono = exp.cliente?.telefonos[0]?.telefono ?? "";
   const numero = numeroWhatsapp(telefono);
@@ -76,6 +86,8 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
             setPegado(e.target.value);
             setDesdeMano(null);
             setHastaMano(null);
+            setAcordadaMano(null);
+            setElegida(null);
             setRetocado(null);
           }}
           placeholder="Pega el texto completo de la pantalla del pedido; de él se sacan las fechas."
@@ -90,6 +102,31 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
         <input className="form-input" value={hasta} onChange={(e) => { setHastaMano(e.target.value); setRetocado(null); }} placeholder="dd/mm/aaaa" aria-label="Fecha hasta" style={{ width: "130px" }} />
         <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>Salen del texto pegado; las puedes corregir a mano.</span>
       </div>
+      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center", fontSize: "0.9rem" }}>
+        Fecha acordada con el cliente
+        <input className="form-input" value={acordada} onChange={(e) => { setAcordadaMano(e.target.value); setElegida(null); setRetocado(null); }} placeholder="dd/mm/aaaa" aria-label="Fecha acordada" style={{ width: "130px" }} />
+        {riesgo.retraso === null ? (
+          <span style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>Sin las tres fechas no se puede comprobar si hay riesgo de retraso.</span>
+        ) : riesgo.retraso ? (
+          <span style={{ color: "var(--warning)", fontWeight: 700, fontSize: "0.85rem" }}>
+            ⚠️ {riesgo.dias !== null && riesgo.dias < 0 ? `El «hasta» pasa ${-riesgo.dias} días de la fecha acordada` : `El «hasta» queda a ${riesgo.dias} días de la fecha acordada (margen: ${margen})`}: mensaje de retrasos
+          </span>
+        ) : (
+          <span style={{ color: "var(--success)", fontSize: "0.85rem" }}>✓ Margen suficiente ({riesgo.dias} días)</span>
+        )}
+      </div>
+      {delUso.length > 1 && (
+        <label style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "0.9rem" }}>
+          Plantilla
+          <select className="form-input" value={usada?.id ?? ""} onChange={(e) => { setElegida(e.target.value); setRetocado(null); }} style={{ width: "auto" }}>
+            {delUso.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {pegado.trim() && (!sacadas.desde || !sacadas.hasta) && (
         <div style={{ color: "var(--warning)", fontSize: "0.88rem" }}>⚠️ No he encontrado {!sacadas.desde && !sacadas.hasta ? "ninguna de las dos fechas" : !sacadas.desde ? "la fecha «desde»" : "la fecha «hasta»"} en el texto: escríbela a mano.</div>
       )}
