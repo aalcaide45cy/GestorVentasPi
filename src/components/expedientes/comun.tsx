@@ -200,15 +200,21 @@ export function EtiquetasApuntes({
   lado,
   idExpediente,
   cliente,
+  columna,
 }: {
   apuntes: ExpedienteDto["apuntes"];
+  /** Columna de la lista; sin indicar, la del cliente. */
+  columna?: string;
   lado: "izquierda" | "derecha";
   idExpediente: number;
   cliente: string;
 }) {
   const [abierto, setAbierto] = useState<number | null>(null);
   const visibles = (apuntes ?? []).filter(
-    (a) => a.mostrar_etiqueta && a.etiqueta.trim() !== "" && a.lado === lado,
+    (a) => a.mostrar_etiqueta &&
+      a.etiqueta.trim() !== "" &&
+      a.lado === lado &&
+      (columna === undefined ? a.columna === "cliente" : a.columna === columna),
   );
   if (visibles.length === 0) return null;
   return (

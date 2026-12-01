@@ -213,6 +213,7 @@ export async function evaluarAlertas(
       color: a.color,
       mostrar_etiqueta: a.mostrarEtiqueta,
       lado: "derecha",
+      columna: "cliente",
       estilo: "relleno",
       colorear_emoticonos: true,
       comentario: a.comentario,

@@ -85,6 +85,7 @@ export default function ModalApunte({
           semaforo: true,
           semaforo_estados: estados,
           lado: p.lado,
+          columna: p.columna,
           estilo_etiqueta: p.estilo_etiqueta,
           colorear_emoticonos: p.colorear_emoticonos,
           estado_inicial: p.estado_inicial,

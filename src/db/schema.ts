@@ -1284,6 +1284,8 @@ export const apuntesPredefinidos = pgTable(
     reglasEstado: jsonb("reglas_estado").$type<ReglaEstado[]>().notNull().default(sql`'[]'::jsonb`),
     /** A qué lado del icono del cliente sale la etiqueta en la lista: izquierda o derecha. */
     lado: varchar("lado", { length: 10 }).notNull().default("derecha"),
+    /** En qué columna de la lista de expedientes sale la etiqueta (clave de columna; «cliente» por defecto). */
+    columna: varchar("columna", { length: 40 }).notNull().default("cliente"),
     orden: integer("orden").notNull().default(0),
   },
   (t) => [uniqueIndex("apuntes_predefinidos_clave_uq").on(t.clave).where(sql`${t.clave} is not null`)],

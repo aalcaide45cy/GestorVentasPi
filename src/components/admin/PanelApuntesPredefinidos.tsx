@@ -6,6 +6,7 @@ import { useToast } from "@/components/Toast";
 import AyudaSemaforo from "@/components/expedientes/AyudaSemaforo";
 import AyudaEmoticonos from "@/components/expedientes/AyudaEmoticonos";
 import { EtiquetaApunte } from "@/components/expedientes/etiqueta-apunte";
+import { COLUMNAS } from "@/components/expedientes/lista-columnas";
 import type { EstadoSemaforo, PredefinidoDto } from "@/lib/servicios/apuntes";
 import type { ReglaEstado } from "@/lib/reglas-semaforo";
 import ReglasEstadoSemaforo from "./ReglasEstadoSemaforo";
@@ -31,6 +32,7 @@ interface Borrador {
   semaforo: boolean;
   semaforo_estados: EstadoSemaforo[];
   lado: "izquierda" | "derecha";
+  columna: string;
   estilo_etiqueta: "relleno" | "texto";
   colorear_emoticonos: boolean;
   estado_inicial: number;
@@ -50,6 +52,7 @@ const vacio = (): Borrador => ({
   semaforo: false,
   semaforo_estados: ESTADOS_INICIALES,
   lado: "derecha",
+  columna: "cliente",
   estilo_etiqueta: "relleno",
   colorear_emoticonos: true,
   estado_inicial: 0,
@@ -68,6 +71,7 @@ const deP = (p: PredefinidoDto): Borrador => ({
   semaforo_estados:
     p.semaforo_estados.length > 0 ? p.semaforo_estados : ESTADOS_INICIALES,
   lado: p.lado,
+  columna: p.columna,
   estilo_etiqueta: p.estilo_etiqueta,
   colorear_emoticonos: p.colorear_emoticonos,
   estado_inicial: p.estado_inicial,
@@ -263,7 +267,24 @@ function Editor({
             </select>
           </label>
           <label style={estiloCampo}>
-            Lado del icono del cliente
+            Columna de la lista donde se muestra
+            <select
+              className="form-input"
+              value={b.columna}
+              onChange={(e) => alCambiar({ columna: e.target.value })}
+              title="Elige en qué columna de la pestaña Expedientes sale esta etiqueta. Si esa columna está oculta, no se verá."
+            >
+              {COLUMNAS.map((c) => (
+                <option key={c.clave} value={c.clave}>
+                  {c.etiqueta}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label style={estiloCampo}>
+            {b.columna === "cliente"
+              ? "Lado del icono del cliente"
+              : "Posición en la celda"}
             <select
               className="form-input"
               value={b.lado}
@@ -274,8 +295,8 @@ function Editor({
                 })
               }
             >
-              <option value="izquierda">Izquierda</option>
-              <option value="derecha">Derecha</option>
+              <option value="izquierda">{b.columna === "cliente" ? "Izquierda" : "Antes del contenido"}</option>
+              <option value="derecha">{b.columna === "cliente" ? "Derecha" : "Después del contenido"}</option>
             </select>
           </label>
           {!b.semaforo && (

@@ -30,7 +30,7 @@ async function aplicarReglas(ej: Ejecutor, ids: number[] | undefined, opciones: 
     // Un expediente anulado en la intranet no cambia de estado con las reglas
     if (propios.length === 0 || esAnulado(f.estadoIntranet)) continue;
     // La condición «Apunte» mira los títulos de los apuntes del expediente
-    const dto = { ...aDto(f), apuntes: propios.map((a) => ({ id: a.id, id_predefinido: a.idPredefinido, titulo: a.titulo, etiqueta: a.etiqueta, color: a.color, mostrar_etiqueta: a.mostrarEtiqueta, lado: "derecha" as const, estilo: "relleno" as const, colorear_emoticonos: true, comentario: a.comentario, estado_semaforo: a.estadoSemaforo, estados: null })) };
+    const dto = { ...aDto(f), apuntes: propios.map((a) => ({ id: a.id, id_predefinido: a.idPredefinido, titulo: a.titulo, etiqueta: a.etiqueta, color: a.color, mostrar_etiqueta: a.mostrarEtiqueta, lado: "derecha" as const, columna: "cliente", estilo: "relleno" as const, colorear_emoticonos: true, comentario: a.comentario, estado_semaforo: a.estadoSemaforo, estados: null })) };
     for (const p of predefinidos) {
       const a = propios.find((x) => x.idPredefinido === p.id);
       if (!a) continue;

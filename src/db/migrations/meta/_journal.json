@@ -645,6 +645,13 @@
       "when": 1795798588127,
       "tag": "0091_retoma",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1795884988127,
+      "tag": "0092_apunte_columna",
+      "breakpoints": true
     }
   ]
 }

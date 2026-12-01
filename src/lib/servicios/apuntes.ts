@@ -42,6 +42,8 @@ export const esquemaPredefinido = z.object({
   semaforo: z.boolean().default(false),
   semaforo_estados: esquemaEstadosSemaforo.default(ESTADOS_SEMAFORO_INICIALES),
   lado: z.enum(["izquierda", "derecha"]).default("derecha"),
+  /** Columna de la lista de expedientes donde sale la etiqueta. */
+  columna: z.string().min(1).max(40).default("cliente"),
   /** Cómo se pinta la etiqueta: con relleno de color o con el texto y el borde en color. */
   estilo_etiqueta: z.enum(["relleno", "texto"]).default("relleno"),
   /** Con el estilo «texto»: si los emoticonos se pintan del color del estado o conservan sus colores. */
@@ -90,6 +92,7 @@ export interface PredefinidoDto {
   semaforo: boolean;
   semaforo_estados: EstadoSemaforo[];
   lado: "izquierda" | "derecha";
+  columna: string;
   estilo_etiqueta: "relleno" | "texto";
   colorear_emoticonos: boolean;
   estado_inicial: number;
@@ -124,6 +127,7 @@ export interface ApunteListaDto {
   color: string;
   mostrar_etiqueta: boolean;
   lado: "izquierda" | "derecha";
+  columna: string;
   estilo: "relleno" | "texto";
   colorear_emoticonos: boolean;
   estado_semaforo: number | null;
@@ -132,7 +136,7 @@ export interface ApunteListaDto {
   comentario: string;
 }
 
-const aPredefinido = (f: typeof apuntesPredefinidos.$inferSelect): PredefinidoDto => ({ id: f.id, clave: f.clave, titulo: f.titulo, descripcion: f.descripcion, etiqueta: f.etiqueta, color: f.color, mostrar_etiqueta: f.mostrarEtiqueta, rapido: f.rapido, por_defecto: f.porDefecto, semaforo: f.semaforo, semaforo_estados: f.semaforoEstados, lado: f.lado === "izquierda" ? "izquierda" : "derecha", estilo_etiqueta: f.estiloEtiqueta === "texto" ? "texto" : "relleno", colorear_emoticonos: f.colorearEmoticonos, estado_inicial: Math.min(f.estadoInicial, Math.max(f.semaforoEstados.length - 1, 0)), reglas_estado: f.reglasEstado });
+const aPredefinido = (f: typeof apuntesPredefinidos.$inferSelect): PredefinidoDto => ({ id: f.id, clave: f.clave, titulo: f.titulo, descripcion: f.descripcion, etiqueta: f.etiqueta, color: f.color, mostrar_etiqueta: f.mostrarEtiqueta, rapido: f.rapido, por_defecto: f.porDefecto, semaforo: f.semaforo, semaforo_estados: f.semaforoEstados, lado: f.lado === "izquierda" ? "izquierda" : "derecha", columna: f.columna, estilo_etiqueta: f.estiloEtiqueta === "texto" ? "texto" : "relleno", colorear_emoticonos: f.colorearEmoticonos, estado_inicial: Math.min(f.estadoInicial, Math.max(f.semaforoEstados.length - 1, 0)), reglas_estado: f.reglasEstado });
 
 /** El color con el que se pinta un apunte: en un semáforo, el de su estado actual (los colores se pueden cambiar desde Configuración); si no, el suyo. */
 const colorDe = (color: string, estado: number | null, estados: EstadoSemaforo[] | null): string => (estados && estado !== null ? (estados[estado]?.color ?? color) : color);
@@ -155,7 +159,7 @@ function soloAdministrador(u: UsuarioActual): void {
 }
 
 function camposPredefinido(e: EntradaPredefinido) {
-  return { titulo: e.titulo, descripcion: e.descripcion, etiqueta: e.etiqueta, color: e.color, mostrarEtiqueta: e.mostrar_etiqueta, rapido: e.rapido, porDefecto: e.por_defecto, semaforo: e.semaforo, semaforoEstados: e.semaforo ? e.semaforo_estados : [], lado: e.lado, estiloEtiqueta: e.estilo_etiqueta, colorearEmoticonos: e.colorear_emoticonos, estadoInicial: e.semaforo ? Math.min(e.estado_inicial, e.semaforo_estados.length - 1) : 0, reglasEstado: e.semaforo ? e.reglas_estado : [] };
+  return { titulo: e.titulo, descripcion: e.descripcion, etiqueta: e.etiqueta, color: e.color, mostrarEtiqueta: e.mostrar_etiqueta, rapido: e.rapido, porDefecto: e.por_defecto, semaforo: e.semaforo, semaforoEstados: e.semaforo ? e.semaforo_estados : [], lado: e.lado, columna: e.columna, estiloEtiqueta: e.estilo_etiqueta, colorearEmoticonos: e.colorear_emoticonos, estadoInicial: e.semaforo ? Math.min(e.estado_inicial, e.semaforo_estados.length - 1) : 0, reglasEstado: e.semaforo ? e.reglas_estado : [] };
 }
 
 /** Añade el predefinido a todos los expedientes que aún no lo tienen (los nuevos lo reciben solos por un disparador de la base de datos). */
@@ -374,7 +378,7 @@ export async function apuntesPorExpediente(ej: Ejecutor, ids?: number[]): Promis
   for (const { a, p } of filas) {
     const estados = p?.semaforo ? p.semaforoEstados : null;
     const l = mapa.get(a.idExpediente) ?? [];
-    l.push({ id: a.id, id_predefinido: a.idPredefinido, titulo: a.titulo, etiqueta: a.etiqueta, color: colorDe(a.color, a.estadoSemaforo, estados), mostrar_etiqueta: a.mostrarEtiqueta, lado: p?.lado === "izquierda" ? "izquierda" : "derecha", estilo: p?.estiloEtiqueta === "texto" ? "texto" : "relleno", colorear_emoticonos: p?.colorearEmoticonos ?? true, estado_semaforo: estados ? (a.estadoSemaforo ?? 0) : null, estados, comentario: a.comentario });
+    l.push({ id: a.id, id_predefinido: a.idPredefinido, titulo: a.titulo, etiqueta: a.etiqueta, color: colorDe(a.color, a.estadoSemaforo, estados), mostrar_etiqueta: a.mostrarEtiqueta, lado: p?.lado === "izquierda" ? "izquierda" : "derecha", columna: p?.columna ?? "cliente", estilo: p?.estiloEtiqueta === "texto" ? "texto" : "relleno", colorear_emoticonos: p?.colorearEmoticonos ?? true, estado_semaforo: estados ? (a.estadoSemaforo ?? 0) : null, estados, comentario: a.comentario });
     mapa.set(a.idExpediente, l);
   }
   return mapa;

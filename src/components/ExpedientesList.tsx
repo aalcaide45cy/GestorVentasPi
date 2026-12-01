@@ -13,12 +13,15 @@ import { llamarComoTarea } from "@/lib/tareas-cliente";
 import { aspectoVehiculo } from "@/lib/aspecto";
 import {
   Fragment,
+  cloneElement,
+  isValidElement,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
   type ChangeEvent,
+  type ReactElement,
   type ReactNode,
 } from "react";
 import Link from "next/link";
@@ -97,6 +100,7 @@ import {
   BadgeTipoVenta,
   CeldaCliente,
   CeldaFecha,
+  EtiquetasApuntes,
   FONDO_FECHA_A,
   FONDO_FECHA_B,
   TextoCopiable,
@@ -3232,9 +3236,54 @@ export default function ExpedientesList({
                           </td>
                         ),
                       };
-                      return columnasActivas.map((c) => (
-                        <Fragment key={c.clave}>{celdas[c.clave]}</Fragment>
-                      ));
+                      return columnasActivas.map((c) => {
+                        const celda = celdas[c.clave];
+                        const hayEtiquetas =
+                          c.clave !== "cliente" &&
+                          (exp.apuntes ?? []).some(
+                            (a) =>
+                              a.columna === c.clave &&
+                              a.mostrar_etiqueta &&
+                              a.etiqueta.trim() !== "",
+                          );
+                        if (!hayEtiquetas || !isValidElement(celda)) {
+                          return <Fragment key={c.clave}>{celda}</Fragment>;
+                        }
+                        const nombre = exp.cliente?.nombre ?? "";
+                        const etiquetas = (lado: "izquierda" | "derecha") => (
+                          <EtiquetasApuntes
+                            apuntes={exp.apuntes}
+                            columna={c.clave}
+                            lado={lado}
+                            idExpediente={exp.id_expediente}
+                            cliente={nombre}
+                          />
+                        );
+                        const original = (
+                          celda as ReactElement<{ children?: ReactNode }>
+                        ).props.children;
+                        return (
+                          <Fragment key={c.clave}>
+                            {cloneElement(
+                              celda as ReactElement<{ children?: ReactNode }>,
+                              {},
+                              <span
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "5px",
+                                  flexWrap: "wrap",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                {etiquetas("izquierda")}
+                                {original}
+                                {etiquetas("derecha")}
+                              </span>,
+                            )}
+                          </Fragment>
+                        );
+                      });
                     })()}
                     <td>
                       <div
