@@ -7,7 +7,9 @@ import { llamar, textoError } from "@/components/comisiones/api";
 import { useCarga } from "@/components/comisiones/useCarga";
 import { formatDate } from "@/lib/date-utils";
 import type { AdjuntoDto, TipoAdjunto } from "@/lib/servicios/adjuntos";
+import type { ResultadoPedido } from "@/lib/servicios/documentos";
 import { ZonaDocumentosVarios } from "./BotonLeerDocumento";
+import { useMotorDeRelectura } from "./SelectorMotorRelectura";
 import PaginasPdf from "./PaginasPdf";
 
 const ETIQUETA: Record<TipoAdjunto, string> = {
@@ -54,12 +56,16 @@ interface Props {
   idCliente?: number;
   idExpediente?: number;
   titulo?: string;
+  /** Si se indica, los pedidos llevan un botón «Releer»: se vuelven a leer y se entregan aquí (por ejemplo para abrir el cuadro de cambios del expediente). */
+  alReleerPedido?: (r: ResultadoPedido) => void | Promise<void>;
 }
 
 const normalizar = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Lista de adjuntos de un cliente o expediente: subida (también arrastrando), búsqueda por nombre, vista previa y borrado (uno o varios). */
-export default function VisorAdjuntos({ idCliente, idExpediente, titulo = "📎 Documentos adjuntos" }: Props) {
+export default function VisorAdjuntos({ idCliente, idExpediente, titulo = "📎 Documentos adjuntos", alReleerPedido }: Props) {
+  const { motor } = useMotorDeRelectura();
+  const [releyendo, setReleyendo] = useState<number | null>(null);
   const { mostrar, confirmar } = useToast();
   const consulta = idExpediente ? `idExpediente=${idExpediente}` : `idCliente=${idCliente}`;
   const destino = idExpediente ? { idExpediente } : { idCliente };
@@ -90,6 +96,19 @@ export default function VisorAdjuntos({ idCliente, idExpediente, titulo = "📎 
       mostrar(textoError(e), "error");
     } finally {
       setSubiendo(false);
+    }
+  };
+
+  const releer = async (a: AdjuntoDto) => {
+    if (!alReleerPedido) return;
+    setReleyendo(a.id);
+    try {
+      const r = await llamar<ResultadoPedido>("/api/documentos/releer", { method: "POST", cuerpo: { idAdjunto: a.id, duplicados: true, ...(motor ? { motor } : {}) } });
+      await alReleerPedido(r.data);
+    } catch (e) {
+      mostrar(textoError(e), "error");
+    } finally {
+      setReleyendo(null);
     }
   };
 
@@ -225,6 +244,11 @@ export default function VisorAdjuntos({ idCliente, idExpediente, titulo = "📎 
                 <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
                   {ETIQUETA[a.tipo]} · {kb(a.tamano)} · {formatDate(a.creadoEn.slice(0, 10))}
                 </div>
+                {alReleerPedido && a.tipo === "pedido" && (
+                  <button type="button" className="btn btn-primary" disabled={releyendo !== null} style={{ padding: "2px 8px", fontSize: "0.75rem" }} onClick={() => void releer(a)} title="Vuelve a leer este pedido y te enseña qué cambiaría en el expediente (retoma incluida)">
+                    {releyendo === a.id ? "Leyendo…" : "🔄 Releer"}
+                  </button>
+                )}
                 <button type="button" className="btn btn-secondary" style={{ padding: "2px 8px", fontSize: "0.75rem" }} onClick={() => void eliminar([a])}>
                   Quitar
                 </button>

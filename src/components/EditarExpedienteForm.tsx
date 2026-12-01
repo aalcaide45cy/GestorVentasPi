@@ -2079,6 +2079,7 @@ function FormularioEditarExpediente({
               key={versionAdjuntos}
               idExpediente={expediente.id_expediente}
               titulo="DNI, pedido, PDF…"
+              alReleerPedido={async (r) => setPedidoLeido(r)}
             />
           </SeccionPlegable>
         </div>
