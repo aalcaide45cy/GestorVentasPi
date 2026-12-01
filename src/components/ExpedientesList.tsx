@@ -1859,19 +1859,22 @@ export default function ExpedientesList({
                 fontSize: "0.9rem",
               }}
             >
-              <div
-                style={{
-                  padding: "10px 14px",
-                  borderRadius: "var(--radius-sm)",
-                  border: "1px solid var(--primary)",
-                  background: "rgba(var(--primary-rgb), 0.06)",
-                  fontSize: "0.88rem",
-                  lineHeight: 1.5,
-                }}
+              <GrupoDatos
+                titulo="🧩 Completar datos de expedientes que ya tienes"
+                ayuda="⭐ El de uso diario. No crea nada: solo rellena huecos o corrige datos."
               >
-                <b>¿Cuál uso?</b> Para el Excel «Expedientes» que te descargas de la intranet del fabricante, usa{" "}
-                <b>🧩 Completar datos desde listados</b> (el de siempre). El resto son para casos concretos y están explicados debajo.
-              </div>
+                <OpcionDatos
+                  icono="🧩"
+                  titulo="⭐ Completar datos desde listados"
+                  texto="El recomendado. Sube el Excel «Expedientes» (o el de Llamadas de calidad) de la intranet. Encuentra tus expedientes por bastidor, matrícula, NIF o correo y propone rellenar huecos o corregir: matrícula, bastidor, fechas (incluida «Entrega fijada» con su hora), NIF, correo, teléfono… Ves todo antes de aplicar, se guarda una copia y se puede deshacer."
+                  ayuda="Completa matrícula, bastidor, fechas, NIF, código postal, correo y teléfono de expedientes existentes. No crea expedientes ni modelos y se puede deshacer desde el Log de importaciones."
+                  alPulsar={() => {
+                    setMenuDatos(false);
+                    setCompletando(true);
+                  }}
+                />
+              </GrupoDatos>
+
               <GrupoDatos
                 titulo="📥 Traer expedientes"
                 ayuda="Solo para casos concretos: no sirven para el listado de la intranet."
@@ -1912,22 +1915,6 @@ export default function ExpedientesList({
                     }}
                   />
                 )}
-              </GrupoDatos>
-
-              <GrupoDatos
-                titulo="🧩 Completar datos de expedientes que ya tienes"
-                ayuda="⭐ El de uso diario. No crea nada: solo rellena huecos o corrige datos."
-              >
-                <OpcionDatos
-                  icono="🧩"
-                  titulo="⭐ Completar datos desde listados"
-                  texto="El recomendado. Sube el Excel «Expedientes» (o el de Llamadas de calidad) de la intranet. Encuentra tus expedientes por bastidor, matrícula, NIF o correo y propone rellenar huecos o corregir: matrícula, bastidor, fechas (incluida «Entrega fijada» con su hora), NIF, correo, teléfono… Ves todo antes de aplicar, se guarda una copia y se puede deshacer."
-                  ayuda="Completa matrícula, bastidor, fechas, NIF, código postal, correo y teléfono de expedientes existentes. No crea expedientes ni modelos y se puede deshacer desde el Log de importaciones."
-                  alPulsar={() => {
-                    setMenuDatos(false);
-                    setCompletando(true);
-                  }}
-                />
               </GrupoDatos>
 
               <GrupoDatos
