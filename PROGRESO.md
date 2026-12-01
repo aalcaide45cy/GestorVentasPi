@@ -14,6 +14,11 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.66.12 (01/12/2026)
+
+- Vista previa de los PDF adjuntos (documentos del expediente, ojo de RCI y ventana del pedido) dibujada por el servidor página a página (`/api/adjuntos?id=N&pagina=P`): ya no depende del visor de PDF del navegador.
+- Incluye los cambios del día ya instalados: taller en F. Entrega, selector de mes del Dashboard, plantillas de WhatsApp editables y plegables, cápsula amarilla de «cobrado en otra fecha» y filtro «En curso».
+
 ## Versión 1.66.11 (27/11/2026)
 
 - Expedientes: ojo en F. RCI para ver el documento de pago; botones «Pedido OCR» y «Pago RCI - OCR» (los dos admiten cualquiera de los dos documentos).

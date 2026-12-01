@@ -50,6 +50,7 @@ const nextConfig: NextConfig = {
   // OCR de la rejilla (Tesseract en WebAssembly, lectura de PDF y lienzo nativo): se cargan desde node_modules en tiempo de ejecución
   serverExternalPackages: ["imapflow", "mailparser", "tesseract.js", "pdfjs-dist", "@napi-rs/canvas", "onnxruntime-node", "onnxruntime-common"],
   outputFileTracingIncludes: {
+    "/api/adjuntos": ["./node_modules/pdfjs-dist/legacy/build/**/*", "./node_modules/pdfjs-dist/standard_fonts/**/*", "./node_modules/pdfjs-dist/wasm/**/*", "./node_modules/@napi-rs/canvas*/**/*"],
     "/api/documentos/leer": [
       "./node_modules/tesseract.js/**/*",
       "./node_modules/tesseract.js-core/**/*",
