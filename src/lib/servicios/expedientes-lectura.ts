@@ -65,7 +65,7 @@ export async function expedientesDeCliente(ej: Ejecutor, idCliente: number): Pro
 }
 
 /** Conteos del panel principal sin cargar la tabla completa. */
-export async function resumenPanel(ej: Ejecutor): Promise<{
+export async function resumenPanel(ej: Ejecutor, mesIso?: string): Promise<{
   mesActual: number;
   total: number;
   clientes: number;
@@ -80,6 +80,10 @@ export async function resumenPanel(ej: Ejecutor): Promise<{
     .where(and(isNull(expedientes.eliminadoEn), eq(expedientes.deshabilitado, false)))
     .groupBy(expedientes.idTipoDeVenta);
   const total = cuentas.reduce((suma, c) => suma + c.n, 0);
+  // Mes a contar (AAAA-MM); sin indicar, el actual en Madrid
+  const inicioMes = /^\d{4}-(0[1-9]|1[0-2])$/.test(mesIso ?? "")
+    ? sql`${`${mesIso}-01`}::date`
+    : sql`date_trunc('month', now() at time zone 'Europe/Madrid')::date`;
   const [{ mes }] = await ej
     .select({ mes: sql<number>`count(*)::int` })
     .from(expedientes)
@@ -87,8 +91,8 @@ export async function resumenPanel(ej: Ejecutor): Promise<{
       and(
         isNull(expedientes.eliminadoEn),
         eq(expedientes.deshabilitado, false),
-        sql`${expedientes.fechaExpediente} >= date_trunc('month', now() at time zone 'Europe/Madrid')::date`,
-        sql`${expedientes.fechaExpediente} < (date_trunc('month', now() at time zone 'Europe/Madrid') + interval '1 month')::date`,
+        sql`${expedientes.fechaExpediente} >= ${inicioMes}`,
+        sql`${expedientes.fechaExpediente} < (${inicioMes} + interval '1 month')::date`,
       ),
     );
   const [{ nClientes }] = await ej.select({ nClientes: sql<number>`count(*)::int` }).from(clientes).where(isNull(clientes.eliminadoEn));

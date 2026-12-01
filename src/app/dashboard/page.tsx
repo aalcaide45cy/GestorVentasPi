@@ -5,6 +5,7 @@ import QuickExpedienteCreator from "@/components/QuickExpedienteCreator";
 import { RECIENTES_MAXIMO } from "@/lib/dashboard-paneles";
 import PanelesDashboard from "@/components/PanelesDashboard";
 import DocumentosDashboard from "@/components/herramientas/DocumentosDashboard";
+import SelectorMesDashboard from "@/components/SelectorMesDashboard";
 import RecentExpedientesTable from "@/components/RecentExpedientesTable";
 import { esAdministrador, esRolActivo } from "@/lib/auth/permisos";
 import { getCurrentUser } from "@/lib/auth/sesion";
@@ -14,7 +15,7 @@ import { cargarDatosPanel } from "@/lib/servicios/panel";
 import { calcularVendedorMes } from "@/lib/servicios/liquidaciones";
 import { avisosRejilla } from "@/lib/servicios/rejillas";
 import { efectoPuntos, efectoTramo } from "@/lib/efectos-tramo";
-import { etiquetaTramo, euros, nombreMes, puntos } from "@/lib/formato";
+import { etiquetaTramo, euros, mesActual, nombreMes, puntos } from "@/lib/formato";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,10 @@ function Icono({ color, children }: { color: string; children: React.ReactNode }
   );
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
+  const { mes } = await searchParams;
+  // Mes que se está viendo (AAAA-MM); sin indicar o no válido, el actual
+  const mesVisto = /^\d{4}-(0[1-9]|1[0-2])$/.test(mes ?? "") ? (mes as string) : mesActual();
   const user = await getCurrentUser();
   if (!user) return null;
 
@@ -95,15 +99,15 @@ export default async function DashboardPage() {
           </p>
         </div>
       ) : (
-        <PanelActivo userId={user.idUsuario} esAdmin={esAdministrador(user.rol)} tiendaPredeterminadaId={user.tiendaPredeterminadaId} />
+        <PanelActivo mesIso={mesVisto} userId={user.idUsuario} esAdmin={esAdministrador(user.rol)} tiendaPredeterminadaId={user.tiendaPredeterminadaId} />
       )}
     </div>
   );
 }
 
-async function PanelActivo({ userId, esAdmin, tiendaPredeterminadaId }: { userId: number; esAdmin: boolean; tiendaPredeterminadaId: number | null }) {
-  const mesIso = new Date().toISOString().slice(0, 7);
-  const [resumen, datos, motor, avisos] = await Promise.all([resumenPanel(db), cargarDatosPanel(db, RECIENTES_MAXIMO), calcularVendedorMes(db, userId, mesIso), avisosRejilla(db, esAdmin ? null : userId, mesIso)]);
+async function PanelActivo({ mesIso, userId, esAdmin, tiendaPredeterminadaId }: { mesIso: string; userId: number; esAdmin: boolean; tiendaPredeterminadaId: number | null }) {
+  const esMesActual = mesIso === mesActual();
+  const [resumen, datos, motor, avisos] = await Promise.all([resumenPanel(db, mesIso), cargarDatosPanel(db, RECIENTES_MAXIMO), calcularVendedorMes(db, userId, mesIso), avisosRejilla(db, esAdmin ? null : userId, mesActual())]);
   const hayPlan = motor !== null && motor.idPlan !== null;
 
   return (
@@ -129,6 +133,8 @@ async function PanelActivo({ userId, esAdmin, tiendaPredeterminadaId }: { userId
 
           ) : null,
         metricas: (
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <SelectorMesDashboard mes={mesIso} actual={mesActual()} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
             <div className="glass-panel-interactive" style={estiloTarjeta}>
               <div style={estiloCabeceraTarjeta}>
@@ -168,7 +174,7 @@ async function PanelActivo({ userId, esAdmin, tiendaPredeterminadaId }: { userId
 
             <div className="glass-panel-interactive" style={estiloTarjeta}>
               <div style={estiloCabeceraTarjeta}>
-                <span style={estiloEtiqueta}>MES ACTUAL</span>
+                <span style={estiloEtiqueta}>{esMesActual ? "MES ACTUAL" : nombreMes(mesIso).toUpperCase()}</span>
                 <Icono color="var(--success)">
                   <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
                   <line x1="16" y1="2" x2="16" y2="6" />
@@ -177,7 +183,7 @@ async function PanelActivo({ userId, esAdmin, tiendaPredeterminadaId }: { userId
                 </Icono>
               </div>
               <h2 style={estiloNumero}>{resumen.mesActual}</h2>
-              <p style={estiloPie}>Expedientes creados este mes</p>
+              <p style={estiloPie}>{esMesActual ? "Expedientes creados este mes" : `Expedientes creados en ${nombreMes(mesIso)}`}</p>
             </div>
 
             <div className="glass-panel-interactive" style={estiloTarjeta}>
@@ -229,6 +235,7 @@ async function PanelActivo({ userId, esAdmin, tiendaPredeterminadaId }: { userId
                 )}
               </div>
             </div>
+          </div>
           </div>
         ),
         documentos: (
