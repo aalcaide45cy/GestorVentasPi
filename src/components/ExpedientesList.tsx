@@ -1859,14 +1859,27 @@ export default function ExpedientesList({
                 fontSize: "0.9rem",
               }}
             >
+              <div
+                style={{
+                  padding: "10px 14px",
+                  borderRadius: "var(--radius-sm)",
+                  border: "1px solid var(--primary)",
+                  background: "rgba(var(--primary-rgb), 0.06)",
+                  fontSize: "0.88rem",
+                  lineHeight: 1.5,
+                }}
+              >
+                <b>¿Cuál uso?</b> Para el Excel «Expedientes» que te descargas de la intranet del fabricante, usa{" "}
+                <b>🧩 Completar datos desde listados</b> (el de siempre). El resto son para casos concretos y están explicados debajo.
+              </div>
               <GrupoDatos
                 titulo="📥 Traer expedientes"
-                ayuda="Para añadir ventas desde fuera de la aplicación."
+                ayuda="Solo para casos concretos: no sirven para el listado de la intranet."
               >
                 <OpcionDatos
                   icono="🟢"
-                  titulo="Importar datos de Excel"
-                  texto="Lee el listado de ventas en Excel (.xlsx) y crea o actualiza expedientes. Si hay conflictos te los enseña antes de cambiar nada."
+                  titulo="Importar datos de Excel (listado antiguo)"
+                  texto="Para un Excel de ventas hecho por la empresa: busca a cada cliente por su nombre y actualiza los datos de sus expedientes que ya existen. NO crea expedientes nuevos. Si un cliente tiene varios expedientes, te pregunta cuál. Para el listado de la intranet usa mejor «Completar datos desde listados»."
                   ayuda="Elige un archivo Excel del listado de ventas. Solo actualiza datos de expedientes que ya existen (por cliente); no crea expedientes y te pregunta qué hacer cuando un cliente tiene varios. Para listados del fabricante es mejor «Completar datos desde listados»."
                   archivo=".xlsx, .xls"
                   deshabilitado={importandoExcel || cargando}
@@ -1889,7 +1902,7 @@ export default function ExpedientesList({
                   <OpcionDatos
                     icono="📥"
                     titulo="Importar CSV"
-                    texto="Carga expedientes desde un archivo CSV exportado antes con esta aplicación."
+                    texto="Para recuperar expedientes que exportaste antes desde esta aplicación («Exportar todo (CSV)»). Crea expedientes nuevos. No vale para el listado de la intranet."
                     ayuda="Elige un archivo .csv con el formato de «Exportar todo (CSV)». Crea expedientes y los enlaza con las marcas, modelos, tipos de venta y estados que ya tienes; nunca crea ni cambia esos catálogos."
                     archivo=".csv"
                     deshabilitado={cargando}
@@ -1903,12 +1916,12 @@ export default function ExpedientesList({
 
               <GrupoDatos
                 titulo="🧩 Completar datos de expedientes que ya tienes"
-                ayuda="No crea nada: solo rellena huecos o corrige datos."
+                ayuda="⭐ El de uso diario. No crea nada: solo rellena huecos o corrige datos."
               >
                 <OpcionDatos
                   icono="🧩"
-                  titulo="Completar datos desde listados"
-                  texto="Sube los Excel o CSV del fabricante (Expedientes, Llamadas de calidad…): la app reconoce las columnas, encuentra tus expedientes por bastidor, matrícula, NIF o correo y propone rellenar o corregir (con el PDF del pedido al lado, filtros por anulados y archivados y edición a mano). Ves todo antes de aplicar."
+                  titulo="⭐ Completar datos desde listados"
+                  texto="El recomendado. Sube el Excel «Expedientes» (o el de Llamadas de calidad) de la intranet. Encuentra tus expedientes por bastidor, matrícula, NIF o correo y propone rellenar huecos o corregir: matrícula, bastidor, fechas (incluida «Entrega fijada» con su hora), NIF, correo, teléfono… Ves todo antes de aplicar, se guarda una copia y se puede deshacer."
                   ayuda="Completa matrícula, bastidor, fechas, NIF, código postal, correo y teléfono de expedientes existentes. No crea expedientes ni modelos y se puede deshacer desde el Log de importaciones."
                   alPulsar={() => {
                     setMenuDatos(false);
@@ -1924,7 +1937,7 @@ export default function ExpedientesList({
                 <OpcionDatos
                   icono="🔎"
                   titulo="Contrastar listado"
-                  texto="Compara un listado de ventas en Excel con tus expedientes y te dice qué falta o no coincide. No cambia nada."
+                  texto="Solo mirar: compara un Excel de ventas con tus expedientes y te dice en un informe qué falta o no coincide. No cambia nada; sirve para revisar."
                   ayuda="Elige el Excel de la empresa: se compara con tus expedientes y se muestra un informe. No se crea ni se modifica nada."
                   archivo=".xlsx, .xls"
                   deshabilitado={importandoExcel || cargando}
