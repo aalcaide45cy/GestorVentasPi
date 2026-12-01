@@ -64,11 +64,6 @@ export default function SelectorMesDashboard({ mes, actual, children }: { mes: s
             ⚠️ Estás viendo otro mes: {nombreMes(mes)}
           </span>
         )}
-        {!esActual && (
-          <button type="button" className="btn btn-secondary" style={{ padding: "2px 10px", fontSize: "0.75rem" }} onClick={() => ir(actual)} title="Vuelve al mes en curso">
-            Volver a {nombreMes(actual)}
-          </button>
-        )}
         {cambiando && <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>Cargando…</span>}
       </div>
       <div style={esActual ? undefined : { outline: "2px dashed var(--warning)", outlineOffset: "6px", borderRadius: "var(--radius-md)", margin: "6px" }}>{children}</div>
