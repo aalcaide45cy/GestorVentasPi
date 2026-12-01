@@ -156,6 +156,7 @@ export const esquemaCorreo = z.object({
       "fecha_matriculacion",
       "fecha_facturacion",
       "fecha_entrega",
+      "taller",
     ])
     .nullable()
     .optional(),
@@ -361,6 +362,9 @@ export const FECHAS_CON_SOBRE = [
   { id: "fecha_entrega", nombre: "F. Entrega" },
 ] as const;
 
+/** El botón 🔧 del taller (columna de la fecha de entrega): su propio correo, plantilla y color azul/verde, aparte del sobre. */
+export const CAMPO_TALLER = "taller";
+
 export interface BotonFecha {
   /** Si la fecha lleva el botón ✉️. */
   activo: boolean;
@@ -400,6 +404,11 @@ export function leerBotonesFecha(
     }
   }
   const antiguos = json ? [] : (guardado ?? "fecha_entrega").split(",");
+  // El botón del taller sale en todos los expedientes mientras no se desactive en Ajustes
+  res[CAMPO_TALLER] = {
+    ...botonNuevo(true),
+    ...(json?.[CAMPO_TALLER] ?? {}),
+  };
   for (const f of FECHAS_CON_SOBRE) {
     const j = json?.[f.id];
     res[f.id] = {

@@ -14,6 +14,8 @@ const CAMPOS = [
   "fecha_matriculacion",
   "fecha_facturacion",
   "fecha_entrega",
+  // El botón 🔧 del taller (columna de la fecha de entrega)
+  "taller",
   // El botón de WhatsApp de la fecha de matrícula
   "whatsapp",
   "whatsapp_seguro",

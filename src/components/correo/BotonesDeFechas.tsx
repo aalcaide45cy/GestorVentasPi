@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { llamar } from "@/components/comisiones/api";
 import {
+  CAMPO_TALLER,
   CLAVE_CORREO_BOTONES,
   FECHAS_CON_SOBRE,
   leerBotonesFecha,
@@ -34,7 +35,10 @@ export default function BotonesDeFechas() {
         Activa el botón en las fechas que quieras y deja predefinido el correo:
         con qué plantilla (lleva su firma), desde qué cuenta y a quién.
       </span>
-      {FECHAS_CON_SOBRE.map((f) => {
+      {[
+        ...FECHAS_CON_SOBRE,
+        { id: CAMPO_TALLER, nombre: "🔧 Taller (junto a F. Entrega)" },
+      ].map((f) => {
         const b = botones[f.id];
         return (
           <div

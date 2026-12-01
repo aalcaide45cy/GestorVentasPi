@@ -40,7 +40,7 @@ export default function ModalCorreo({
 }) {
   const { mostrar } = useToast();
   // El sobre se puede cambiar a mano (verde/azul) en la fecha de expediente de cualquier coche y en todas las de un usado
-  const conmutable = !!inicial && (!!inicial.es_vo || inicial.clave === "fecha_expediente");
+  const conmutable = !!inicial && (!!inicial.es_vo || inicial.clave === "fecha_expediente" || inicial.clave === "taller");
   const enVerde = !!useCorreoEnviado(inicial?.clave ?? "fecha_expediente", inicial?.id_expediente ?? 0, conmutable);
   const [guardado] = usePreferencia(
     `correo-fecha-${inicial?.clave ?? "ninguna"}`,

@@ -4,6 +4,7 @@ import { aspectoVehiculo } from "@/lib/aspecto";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
+  CAMPO_TALLER,
   CLAVE_CORREO_BOTONES,
   NOMBRE_PLANTILLA_REENVIO_ENTREGA,
   leerBotonesFecha,
@@ -399,11 +400,17 @@ export function CeldaFecha({
 }: CeldaFechaProps) {
   const valor = exp[campo];
   const [escribiendo, setEscribiendo] = useState(false);
+  /** Qué botón abrió el correo: la fecha o el taller 🔧. */
+  const [claveModal, setClaveModal] = useState<string>(campo);
   const [plantillaModal, setPlantillaModal] = useState<number | null>(null);
   const { mostrar: mostrarAviso } = useToast();
   const [botones] = usePreferencia(CLAVE_CORREO_BOTONES);
   const cfg = leerBotonesFecha(botones)[campo];
   const conSobre = cfg?.activo ?? false;
+  // El botón 🔧 del taller sale en la columna de la fecha de entrega de todos los expedientes
+  const cfgTaller = leerBotonesFecha(botones)[CAMPO_TALLER];
+  const conTaller = campo === "fecha_entrega" && !soloSobre && (cfgTaller?.activo ?? false);
+  const tallerEn = useCorreoEnviado(CAMPO_TALLER, exp.id_expediente, conTaller);
   const enviadoEn = useCorreoEnviado(
     campo,
     exp.id_expediente,
@@ -429,35 +436,40 @@ export function CeldaFecha({
   const conSeguro = campo === "fecha_matriculacion" && !soloSobre;
   const seguroEn = useCorreoEnviado(CAMPO_WHATSAPP_SEGURO, exp.id_expediente, conSeguro);
   const [verSeguro, setVerSeguro] = useState(false);
-  const pulsarSobre = async () => {
-    if (!cfg || cfg.modo === "revisar" || !cfg.id_plantilla) {
+  const pulsarSobre = async (
+    clave: string = campo,
+    config = cfg,
+    yaEnviado = enviadoEn,
+  ) => {
+    setClaveModal(clave);
+    if (!config || config.modo === "revisar" || !config.id_plantilla) {
       setPlantillaModal(
-        cfg && enviadoEn
+        config && yaEnviado
           ? await plantillaDeReenvio(
-              cfg.id_plantilla_reenvio,
-              cfg.id_plantilla,
-              campo,
+              config.id_plantilla_reenvio,
+              config.id_plantilla,
+              clave,
             )
-          : (cfg?.id_plantilla ?? null),
+          : (config?.id_plantilla ?? null),
       );
       return setEscribiendo(true);
     }
     const cabecera = { "Content-Type": "application/json" };
     try {
-      const idPlantilla = enviadoEn
+      const idPlantilla = yaEnviado
         ? await plantillaDeReenvio(
-            cfg.id_plantilla_reenvio,
-            cfg.id_plantilla,
-            campo,
+            config.id_plantilla_reenvio,
+            config.id_plantilla,
+            clave,
           )
-        : cfg.id_plantilla;
+        : config.id_plantilla;
       const r = await fetch("/api/correo/cola", {
         method: "POST",
         headers: cabecera,
         body: JSON.stringify({
           id_plantilla: idPlantilla,
           id_expediente: exp.id_expediente,
-          campo,
+          campo: clave,
         }),
       });
       const j = (await r.json()) as {
@@ -466,7 +478,7 @@ export function CeldaFecha({
       };
       if (!r.ok || !j.data)
         throw new Error(j.message ?? "No se pudo preparar el correo");
-      if (cfg.modo === "enviar") {
+      if (config.modo === "enviar") {
         const e = await fetch("/api/correo/cola", {
           method: "PATCH",
           headers: cabecera,
@@ -480,7 +492,7 @@ export function CeldaFecha({
           throw new Error(
             ej.data?.fallos?.[0] ?? ej.message ?? "No se pudo enviar",
           );
-        marcarCorreoEnviado(campo, exp.id_expediente);
+        marcarCorreoEnviado(clave, exp.id_expediente);
         mostrarAviso("Correo enviado");
       } else
         mostrarAviso(
@@ -610,6 +622,24 @@ export function CeldaFecha({
               </svg>
             </button>
           )}
+          {conTaller && (
+            <button
+              type="button"
+              onClick={() => void pulsarSobre(CAMPO_TALLER, cfgTaller, tallerEn)}
+              style={estiloIcono(tallerEn ? "rgba(34, 197, 94, 0.2)" : "rgba(59, 130, 246, 0.08)")}
+              title={
+                tallerEn
+                  ? `Aviso al taller enviado el ${new Date(tallerEn).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}. Pulsa para enviarlo otra vez.`
+                  : "Enviar un correo al taller con los datos del coche"
+              }
+              aria-label="Correo al taller"
+              className="glass-panel-interactive"
+            >
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke={tallerEn ? "#16a34a" : "#3b82f6"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6z" />
+              </svg>
+            </button>
+          )}
           {campo === "fecha_rci" && !soloSobre && (
             <button type="button" onClick={() => void verPagoRci()} style={estiloIcono("rgba(59, 130, 246, 0.08)")} title="Ver el documento de pago RCI" aria-label="Ver el documento de pago RCI" className="glass-panel-interactive">
               👁️
@@ -674,7 +704,7 @@ export function CeldaFecha({
           correo={null}
           inicial={{
             id_expediente: exp.id_expediente,
-            clave: campo,
+            clave: claveModal,
             es_vo: exp.estadoVehiculo?.clase === "VO",
             predefinido: cfg
               ? {
