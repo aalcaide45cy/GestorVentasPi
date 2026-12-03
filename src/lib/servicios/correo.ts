@@ -8,12 +8,14 @@ import {
   clientes,
   correoCola,
   correoSobres,
+  correoSobresHistorial,
   correoCuentas,
   correoFirmas,
   correoPlantillas,
   emailsClientes,
   expedientes,
   potenciales,
+  usuarios,
 } from "@/db/schema";
 import { cifrar, descifrar } from "@/lib/auth/cifrado";
 import { esAdministrador } from "@/lib/auth/permisos";
@@ -28,6 +30,7 @@ import {
   type CorreoDto,
   type CuentaDto,
   type EntradaCambioCorreo,
+  type EnvioManualDto,
   type EntradaCorreo,
   type EntradaCuenta,
   type EntradaFirma,
@@ -1318,21 +1321,58 @@ export async function expedientesConCorreoEnviado(
 }
 
 /** Pone a mano el sobre ✉️ de una fecha en verde o lo devuelve a azul, sin enviar nada. */
-export async function fijarSobre(
-  ej: Ejecutor,
-  u: UsuarioActual,
-  e: { idExpediente: number; campo: string; verde: boolean },
-): Promise<void> {
+/** Comprueba que el expediente existe y que es del usuario (o que es administrador). */
+async function expedienteDelUsuario(ej: Ejecutor, u: UsuarioActual, idExpediente: number): Promise<void> {
   const [x] = await ej
     .select({ idUsuario: expedientes.idUsuario })
     .from(expedientes)
-    .where(and(eq(expedientes.idExpediente, e.idExpediente), isNull(expedientes.eliminadoEn)));
+    .where(and(eq(expedientes.idExpediente, idExpediente), isNull(expedientes.eliminadoEn)));
   if (!x) throw new HttpError(404, "Expediente no encontrado");
   if (!esAdministrador(u.rol) && x.idUsuario !== u.idUsuario)
     throw new HttpError(403, "Solo el administrador o el vendedor del expediente pueden cambiar el sobre");
+}
+
+export async function fijarSobre(
+  ej: Ejecutor,
+  u: UsuarioActual,
+  e: { idExpediente: number; campo: string; verde: boolean; texto?: string; para?: string },
+): Promise<void> {
+  await expedienteDelUsuario(ej, u, e.idExpediente);
   const cambiadoEn = new Date();
-  await ej
-    .insert(correoSobres)
-    .values({ ...e, cambiadoEn })
-    .onConflictDoUpdate({ target: [correoSobres.idExpediente, correoSobres.campo], set: { verde: e.verde, cambiadoEn } });
+  await ej.transaction(async (tx) => {
+    await tx
+      .insert(correoSobres)
+      .values({ idExpediente: e.idExpediente, campo: e.campo, verde: e.verde, cambiadoEn })
+      .onConflictDoUpdate({ target: [correoSobres.idExpediente, correoSobres.campo], set: { verde: e.verde, cambiadoEn } });
+    await tx.insert(correoSobresHistorial).values({
+      idExpediente: e.idExpediente,
+      campo: e.campo,
+      verde: e.verde,
+      texto: e.texto ?? "",
+      para: e.para ?? "",
+      idUsuario: u.idUsuario,
+      creadoEn: cambiadoEn,
+    });
+  });
+}
+
+/** Lo hecho a mano con los botones de envío de un expediente (WhatsApp abiertos y cambios de color), lo último primero. */
+export async function historialSobres(ej: Ejecutor, u: UsuarioActual, idExpediente: number): Promise<EnvioManualDto[]> {
+  await expedienteDelUsuario(ej, u, idExpediente);
+  const filas = await ej
+    .select({ h: correoSobresHistorial, usuario: usuarios.nombre })
+    .from(correoSobresHistorial)
+    .leftJoin(usuarios, eq(usuarios.idUsuario, correoSobresHistorial.idUsuario))
+    .where(eq(correoSobresHistorial.idExpediente, idExpediente))
+    .orderBy(desc(correoSobresHistorial.id))
+    .limit(500);
+  return filas.map(({ h, usuario }) => ({
+    id: h.id,
+    campo: h.campo,
+    verde: h.verde,
+    texto: h.texto,
+    para: h.para,
+    usuario,
+    creado_en: h.creadoEn.toISOString(),
+  }));
 }

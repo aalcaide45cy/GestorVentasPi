@@ -365,6 +365,36 @@ export const FECHAS_CON_SOBRE = [
 /** El botón 🔧 del taller (columna de la fecha de entrega): su propio correo, plantilla y color azul/verde, aparte del sobre. */
 export const CAMPO_TALLER = "taller";
 
+/** El correo de la retoma que se ofrece al pasar un expediente a Post-venta. */
+export const CAMPO_RETOMA = "retoma_postventa";
+
+/** Todos los botones de envío de la lista de expedientes que se pintan en azul/verde (correos de las fechas, taller, WhatsApp y retoma). */
+export const CAMPOS_SOBRE = [
+  "fecha_expediente",
+  "fecha_afectacion",
+  "fecha_rci",
+  "fecha_matriculacion",
+  "fecha_facturacion",
+  "fecha_entrega",
+  CAMPO_TALLER,
+  "whatsapp",
+  "whatsapp_seguro",
+  "whatsapp_tiempos",
+  CAMPO_RETOMA,
+] as const;
+export const esCampoSobre = (c: string): boolean => (CAMPOS_SOBRE as readonly string[]).includes(c);
+
+/** Lo que se ha hecho a mano con un botón de envío: abrir un WhatsApp (con su texto) o pasarlo a verde/azul. */
+export interface EnvioManualDto {
+  id: number;
+  campo: string;
+  verde: boolean;
+  texto: string;
+  para: string;
+  usuario: string | null;
+  creado_en: string;
+}
+
 export interface BotonFecha {
   /** Si la fecha lleva el botón ✉️. */
   activo: boolean;

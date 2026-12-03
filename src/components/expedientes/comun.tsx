@@ -6,10 +6,9 @@ import dynamic from "next/dynamic";
 import {
   CAMPO_TALLER,
   CLAVE_CORREO_BOTONES,
-  NOMBRE_PLANTILLA_REENVIO_ENTREGA,
   leerBotonesFecha,
-  type PlantillaDto,
 } from "@/lib/correo";
+import { hayCorreoEnCola, plantillaDeReenvio } from "@/components/correo/plantilla-reenvio";
 import { marcarCorreoEnviado, useCorreoEnviado } from "@/lib/correo-enviados";
 import { usePreferencia, CLAVE_TELEFONO_DOBLE_CLIC } from "@/lib/preferencias";
 import { CAMPO_WHATSAPP, CAMPO_WHATSAPP_SEGURO, CAMPO_WHATSAPP_TIEMPOS } from "@/lib/whatsapp";
@@ -29,6 +28,9 @@ import { EtiquetaEstado, EtiquetaPago, type DatosVehiculo } from "../etiquetas";
 import type { ExpedienteDto } from "@/lib/dto";
 
 const ModalCorreo = dynamic(() => import("../correo/ModalCorreo"), {
+  ssr: false,
+});
+const ModalCentroEnvios = dynamic(() => import("../correo/ModalCentroEnvios"), {
   ssr: false,
 });
 
@@ -372,27 +374,6 @@ const estiloIcono = (fondo: string): CSSProperties => ({
   transition: "all 0.2s",
 });
 
-/** Plantilla para un reenvío: la elegida en Ajustes; si no hay, en la fecha de entrega «Cambiar Fecha Entrega» (si existe) y, si no, la de siempre. */
-async function plantillaDeReenvio(
-  reenvio: number | null,
-  primera: number | null,
-  campo: string,
-): Promise<number | null> {
-  if (reenvio) return reenvio;
-  if (campo !== "fecha_entrega") return primera;
-  try {
-    const r = await fetch("/api/correo/plantillas");
-    const j = (await r.json()) as { data?: PlantillaDto[] };
-    const buscada = NOMBRE_PLANTILLA_REENVIO_ENTREGA.toLowerCase();
-    return (
-      j.data?.find((p) => p.nombre.trim().toLowerCase() === buscada)?.id ??
-      primera
-    );
-  } catch {
-    return primera;
-  }
-}
-
 /** Fecha centrada con lápiz (editar) y papelera (borrar, solo si hay fecha). */
 export function CeldaFecha({
   exp,
@@ -447,13 +428,19 @@ export function CeldaFecha({
   const conTiempos = campo === "fecha_expediente";
   const tiemposEn = useCorreoEnviado(CAMPO_WHATSAPP_TIEMPOS, exp.id_expediente, conTiempos);
   const [verTiempos, setVerTiempos] = useState(false);
+  // La estrella roja ⭐ de la fecha de expediente: el Centro de envíos (todos los correos y WhatsApp juntos, con el histórico)
+  const conCentro = campo === "fecha_expediente";
+  const [verCentro, setVerCentro] = useState(false);
   const pulsarSobre = async (
     clave: string = campo,
     config = cfg,
     yaEnviado = enviadoEn,
   ) => {
     setClaveModal(clave);
-    if (!config || config.modo === "revisar" || !config.id_plantilla) {
+    // Si ya se envió o ya hay uno en la cola, nunca se manda directamente: se abre la ventana con el aviso para confirmarlo
+    const directo = !!config && config.modo !== "revisar" && !!config.id_plantilla;
+    const conAviso = directo && (!!yaEnviado || (await hayCorreoEnCola(exp.id_expediente, clave)));
+    if (!config || !directo || conAviso) {
       setPlantillaModal(
         config && yaEnviado
           ? await plantillaDeReenvio(
@@ -683,6 +670,20 @@ export function CeldaFecha({
               </svg>
             </button>
           )}
+          {conCentro && (
+            <button
+              type="button"
+              onClick={() => setVerCentro(true)}
+              style={estiloIcono("rgba(239, 68, 68, 0.1)")}
+              title="Centro de envíos: todos los correos y WhatsApp de este expediente, con lo que ya se ha enviado"
+              aria-label="Centro de envíos"
+              className="glass-panel-interactive"
+            >
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="#dc2626" stroke="#dc2626" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+                <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2 1.2-6.8-5-4.9 6.9-1z" />
+              </svg>
+            </button>
+          )}
           {conTiempos && (
             <button
               type="button"
@@ -737,6 +738,7 @@ export function CeldaFecha({
         </div>
       </div>
       {pagoRci && <VistaPrevia adjunto={pagoRci} alCerrar={() => setPagoRci(null)} />}
+      {verCentro && <ModalCentroEnvios exp={exp} alCerrar={() => setVerCentro(false)} />}
       {verTiempos && <ModalWhatsappTiempos exp={exp} alCerrar={() => setVerTiempos(false)} />}
       {verSeguro && <ModalWhatsappSeguro exp={exp} alCerrar={() => setVerSeguro(false)} />}
       {verWhatsapp && <ModalWhatsapp exp={exp} alCerrar={() => setVerWhatsapp(false)} />}
@@ -746,6 +748,7 @@ export function CeldaFecha({
           inicial={{
             id_expediente: exp.id_expediente,
             clave: claveModal,
+            cliente: exp.cliente?.nombre ?? null,
             es_vo: exp.estadoVehiculo?.clase === "VO",
             predefinido: cfg
               ? {

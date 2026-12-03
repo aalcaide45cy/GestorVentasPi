@@ -4,9 +4,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import Modal from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { llamar, textoError } from "@/components/comisiones/api";
-import type { CorreoDto, CuentaDto, PlantillaDto } from "@/lib/correo";
+import { esCampoSobre, type CorreoDto, type CuentaDto, type PlantillaDto } from "@/lib/correo";
 import { cambiarSobre, marcarCorreoEnviado, useCorreoEnviado } from "@/lib/correo-enviados";
 import { guardarPreferencia, usePreferencia } from "@/lib/preferencias";
+import AvisoYaEnviado, { fechaHoraEnvio } from "./AvisoYaEnviado";
 import EditorHtml from "./EditorHtml";
 
 interface Adjunto {
@@ -29,6 +30,8 @@ export default function ModalCorreo({
   inicial?: {
     id_expediente: number;
     clave: string;
+    /** Nombre del cliente del expediente (sale en el título de la ventana). */
+    cliente?: string | null;
     /** Expediente de coche usado: los VO casi nunca llevan correo, así que en todas sus fechas se ofrece cambiar el sobre a mano. */
     es_vo?: boolean;
     /** Texto que se muestra arriba del correo (por ejemplo, por qué se ofrece este correo). */
@@ -52,6 +55,30 @@ export default function ModalCorreo({
   // El sobre se puede cambiar a mano (verde/azul) en la fecha de expediente de cualquier coche y en todas las de un usado
   const conmutable = !!inicial && (!!inicial.es_vo || inicial.clave === "fecha_expediente" || inicial.clave === "taller");
   const enVerde = !!useCorreoEnviado(inicial?.clave ?? "fecha_expediente", inicial?.id_expediente ?? 0, conmutable);
+  // ¿Ya se envió este correo (o se marcó en verde a mano)? ¿Hay otro igual en la cola? Se avisa arriba para no repetirlo sin querer
+  const marcadoEn = useCorreoEnviado(
+    inicial?.clave ?? "fecha_expediente",
+    inicial?.id_expediente ?? 0,
+    !correo && !!inicial && esCampoSobre(inicial.clave),
+  );
+  const [previos, setPrevios] = useState<CorreoDto[]>([]);
+  useEffect(() => {
+    if (correo || !inicial) return;
+    const q = new URLSearchParams({
+      id_expediente: String(inicial.id_expediente),
+      estados: "enviado,borrador,programado,enviando,error",
+    });
+    llamar<CorreoDto[]>(`/api/correo/cola?${q}`)
+      .then((r) => setPrevios(r.data.filter((c) => c.campo === inicial.clave)))
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const ultimoEnviado = previos
+    .filter((c) => c.estado === "enviado" && c.enviado_en)
+    .sort((a, b) => (b.enviado_en ?? "").localeCompare(a.enviado_en ?? ""))[0];
+  const enCola = previos.filter((c) => ["borrador", "programado", "enviando", "error"].includes(c.estado));
+  const vecesEnviado = previos.filter((c) => c.estado === "enviado").length;
+  const nombreCliente = correo ? correo.cliente : (inicial?.cliente ?? null);
   const [guardado] = usePreferencia(
     `correo-fecha-${inicial?.clave ?? "ninguna"}`,
   );
@@ -203,7 +230,8 @@ export default function ModalCorreo({
   return (
     <Modal
       titulo={
-        correo ? (soloLectura ? "Correo" : "Revisar el correo") : (inicial?.titulo ?? "Nuevo correo")
+        (correo ? (soloLectura ? "Correo" : "Revisar el correo") : (inicial?.titulo ?? "Nuevo correo")) +
+        (nombreCliente ? ` · ${nombreCliente}` : "")
       }
       ancho="min(calc(96 * var(--uvw)), 820px)"
       pie={
@@ -262,6 +290,28 @@ export default function ModalCorreo({
         </>
       }
     >
+      {!correo && ultimoEnviado?.enviado_en && (
+        <AvisoYaEnviado
+          detalle={
+            <>
+              Para: {ultimoEnviado.para || "sin destinatario"} · Asunto: {ultimoEnviado.asunto || "(sin asunto)"}
+              {vecesEnviado > 1 ? ` · Se ha enviado ${vecesEnviado} veces` : ""}
+            </>
+          }
+        >
+          ✅ Este correo ya se envió el {fechaHoraEnvio(ultimoEnviado.enviado_en)}
+        </AvisoYaEnviado>
+      )}
+      {!correo && !ultimoEnviado && marcadoEn && (
+        <AvisoYaEnviado detalle="El botón se pasó a verde a mano, sin enviar ningún correo desde la app.">
+          ✅ Marcado como enviado el {fechaHoraEnvio(marcadoEn)}
+        </AvisoYaEnviado>
+      )}
+      {!correo && enCola.length > 0 && (
+        <AvisoYaEnviado tono="aviso" detalle="Revísalo en Correo → Cola antes de preparar otro.">
+          ⏳ Ya hay {enCola.length === 1 ? "un correo" : `${enCola.length} correos`} de este botón en la cola sin enviar
+        </AvisoYaEnviado>
+      )}
       {!correo && inicial?.aviso && (
         <div
           style={{

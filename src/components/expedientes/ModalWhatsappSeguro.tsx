@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Modal from "@/components/Modal";
+import AvisoYaEnviado, { fechaHoraEnvio } from "@/components/correo/AvisoYaEnviado";
 import { useToast } from "@/components/Toast";
 import { cambiarSobre, useCorreoEnviado } from "@/lib/correo-enviados";
 import { formatDate } from "@/lib/date-utils";
@@ -16,7 +17,8 @@ export default function ModalWhatsappSeguro({ exp, alCerrar }: { exp: Expediente
   const [telefono] = usePreferencia(CLAVE_SEGURO_TELEFONO);
   const [plantilla] = usePreferencia(CLAVE_SEGURO_PLANTILLA);
   const [retocado, setRetocado] = useState<string | null>(null);
-  const enVerde = !!useCorreoEnviado(CAMPO_WHATSAPP_SEGURO, exp.id_expediente, true);
+  const enviadoEn = useCorreoEnviado(CAMPO_WHATSAPP_SEGURO, exp.id_expediente, true);
+  const enVerde = !!enviadoEn;
   const entrega = formatDate(exp.fecha_entrega) || "";
   const redactado = redactarSeguro(plantilla?.trim() ? plantilla : PLANTILLA_SEGURO, {
     companero: nombre ?? "",
@@ -31,22 +33,22 @@ export default function ModalWhatsappSeguro({ exp, alCerrar }: { exp: Expediente
   const texto = retocado ?? redactado.texto;
   const numero = numeroWhatsapp(telefono ?? "");
 
-  const cambiar = async (verde: boolean) => {
+  const cambiar = async (verde: boolean, textoAbierto = "") => {
     try {
-      await cambiarSobre(CAMPO_WHATSAPP_SEGURO, exp.id_expediente, verde);
+      await cambiarSobre(CAMPO_WHATSAPP_SEGURO, exp.id_expediente, verde, verde ? { texto: textoAbierto, para: `${nombre || "compañero de seguros"} ${telefono ?? ""}`.trim() } : undefined);
     } catch (e) {
       mostrar(e instanceof Error ? e.message : "No se pudo cambiar el color del botón", "error");
     }
   };
   const abrir = () => {
     window.open(enlaceWhatsapp(numero, texto), "_blank", "noopener,noreferrer");
-    void cambiar(true);
+    void cambiar(true, texto);
     alCerrar();
   };
 
   return (
     <Modal
-      titulo="WhatsApp para el seguro"
+      titulo={`WhatsApp para el seguro${exp.cliente?.nombre ? ` · ${exp.cliente.nombre}` : ""}`}
       ancho="min(calc(96 * var(--uvw)), 640px)"
       pie={
         <>
@@ -64,6 +66,9 @@ export default function ModalWhatsappSeguro({ exp, alCerrar }: { exp: Expediente
         </>
       }
     >
+      {enviadoEn && (
+        <AvisoYaEnviado detalle="Si vuelves a abrirlo y lo envías, llegará otro mensaje.">✅ El aviso del seguro ya se abrió el {fechaHoraEnvio(enviadoEn)}</AvisoYaEnviado>
+      )}
       <div style={{ fontSize: "0.9rem" }}>
         Para: <b>{nombre || "compañero de seguros"}</b> · {telefono || "sin teléfono"}
       </div>

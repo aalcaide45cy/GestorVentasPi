@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Modal from "@/components/Modal";
+import AvisoYaEnviado, { fechaHoraEnvio } from "@/components/correo/AvisoYaEnviado";
 import { useToast } from "@/components/Toast";
 import { cambiarSobre, useCorreoEnviado } from "@/lib/correo-enviados";
 import { formatDate } from "@/lib/date-utils";
@@ -22,7 +23,8 @@ export default function ModalWhatsapp({ exp, alCerrar }: { exp: ExpedienteDto; a
   const [conRetoma, setConRetoma] = useState(() => tieneRetoma(exp));
   // Lo retocado a mano; mientras sea null se muestra lo redactado con la plantilla
   const [retocado, setRetocado] = useState<string | null>(null);
-  const enVerde = !!useCorreoEnviado(CAMPO_WHATSAPP, exp.id_expediente, true);
+  const enviadoEn = useCorreoEnviado(CAMPO_WHATSAPP, exp.id_expediente, true);
+  const enVerde = !!enviadoEn;
   const fecha = (v: string | null) => formatDate(v) || "";
   const redactado = redactarWhatsapp(
     plantilla?.trim() ? plantilla : PLANTILLA_WHATSAPP,
@@ -33,22 +35,22 @@ export default function ModalWhatsapp({ exp, alCerrar }: { exp: ExpedienteDto; a
   const telefono = exp.cliente?.telefonos[0]?.telefono ?? "";
   const numero = numeroWhatsapp(telefono);
 
-  const cambiar = async (verde: boolean) => {
+  const cambiar = async (verde: boolean, textoAbierto = "") => {
     try {
-      await cambiarSobre(CAMPO_WHATSAPP, exp.id_expediente, verde);
+      await cambiarSobre(CAMPO_WHATSAPP, exp.id_expediente, verde, verde ? { texto: textoAbierto, para: telefono } : undefined);
     } catch (e) {
       mostrar(e instanceof Error ? e.message : "No se pudo cambiar el color del botón", "error");
     }
   };
   const abrir = () => {
     window.open(enlaceWhatsapp(numero, texto), "_blank", "noopener,noreferrer");
-    void cambiar(true);
+    void cambiar(true, texto);
     alCerrar();
   };
 
   return (
     <Modal
-      titulo="WhatsApp al cliente"
+      titulo={`WhatsApp al cliente${exp.cliente?.nombre ? ` · ${exp.cliente.nombre}` : ""}`}
       ancho="min(calc(96 * var(--uvw)), 640px)"
       pie={
         <>
@@ -66,6 +68,9 @@ export default function ModalWhatsapp({ exp, alCerrar }: { exp: ExpedienteDto; a
         </>
       }
     >
+      {enviadoEn && (
+        <AvisoYaEnviado detalle="Si vuelves a abrirlo y lo envías, llegará otro mensaje.">✅ Este WhatsApp ya se abrió el {fechaHoraEnvio(enviadoEn)}</AvisoYaEnviado>
+      )}
       <div style={{ fontSize: "0.9rem" }}>
         Para: <b>{exp.cliente?.nombre ?? "Sin cliente"}</b> · {telefono || "sin teléfono"}
       </div>

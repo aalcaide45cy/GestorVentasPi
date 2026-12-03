@@ -14,6 +14,14 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.67.0 (03/12/2026)
+
+- Expedientes: estrella roja ★ en F. Exp. que abre el **Centro de envíos** del expediente: datos del cliente, una fila por cada correo y WhatsApp de los botones de la lista (en el orden del proceso, con su estado: pendiente, falta la fecha, en la cola o enviado y cuándo), enviar o reenviar (el reenvío pide confirmación), pasar a verde/azul a mano, y el histórico de correos y WhatsApp del expediente.
+- Las ventanas de correo y de WhatsApp llevan el nombre del cliente en el título y avisan arriba si ya se envió (fecha, hora, a quién y asunto) o si ya hay uno igual en la cola.
+- Seguridad: un sobre en modo «cola» o «enviar directamente» ya no manda nada solo si ese correo ya se envió o ya está en la cola; abre la ventana con el aviso.
+- Se guarda el texto de cada WhatsApp abierto y los cambios de color a mano (tabla `correo_sobres_historial`, migración 0093). Los botones sueltos de las columnas siguen igual.
+- Cómo probarlo: lista de expedientes → ★ en F. Exp.; pulsar un sobre ya verde.
+
 ## Versión 1.66.12 (01/12/2026)
 
 - Vista previa de los PDF adjuntos (documentos del expediente, ojo de RCI y ventana del pedido) dibujada por el servidor página a página (`/api/adjuntos?id=N&pagina=P`): ya no depende del visor de PDF del navegador.

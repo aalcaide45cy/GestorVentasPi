@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Modal from "@/components/Modal";
+import AvisoYaEnviado, { fechaHoraEnvio } from "@/components/correo/AvisoYaEnviado";
 import { useToast } from "@/components/Toast";
 import { cambiarSobre, useCorreoEnviado } from "@/lib/correo-enviados";
 import type { ExpedienteDto } from "@/lib/dto";
@@ -26,7 +27,8 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
   const [desdeMano, setDesdeMano] = useState<string | null>(null);
   const [hastaMano, setHastaMano] = useState<string | null>(null);
   const [retocado, setRetocado] = useState<string | null>(null);
-  const enVerde = !!useCorreoEnviado(CAMPO_WHATSAPP_TIEMPOS, exp.id_expediente, true);
+  const enviadoEn = useCorreoEnviado(CAMPO_WHATSAPP_TIEMPOS, exp.id_expediente, true);
+  const enVerde = !!enviadoEn;
   const sacadas = useMemo(() => extraerFechasPedido(pegado), [pegado]);
   const desde = desdeMano ?? sacadas.desde;
   const hasta = hastaMano ?? sacadas.hasta;
@@ -39,22 +41,22 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
   const telefono = exp.cliente?.telefonos[0]?.telefono ?? "";
   const numero = numeroWhatsapp(telefono);
 
-  const cambiar = async (verde: boolean) => {
+  const cambiar = async (verde: boolean, textoAbierto = "") => {
     try {
-      await cambiarSobre(CAMPO_WHATSAPP_TIEMPOS, exp.id_expediente, verde);
+      await cambiarSobre(CAMPO_WHATSAPP_TIEMPOS, exp.id_expediente, verde, verde ? { texto: textoAbierto, para: telefono } : undefined);
     } catch (e) {
       mostrar(e instanceof Error ? e.message : "No se pudo cambiar el color del botón", "error");
     }
   };
   const abrir = () => {
     window.open(enlaceWhatsapp(numero, texto), "_blank", "noopener,noreferrer");
-    void cambiar(true);
+    void cambiar(true, texto);
     alCerrar();
   };
 
   return (
     <Modal
-      titulo="WhatsApp: tiempos de entrega"
+      titulo={`WhatsApp: tiempos de entrega${exp.cliente?.nombre ? ` · ${exp.cliente.nombre}` : ""}`}
       ancho="min(calc(96 * var(--uvw)), 680px)"
       pie={
         <>
@@ -72,6 +74,9 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
         </>
       }
     >
+      {enviadoEn && (
+        <AvisoYaEnviado detalle="Si vuelves a abrirlo y lo envías, llegará otro mensaje.">✅ Este WhatsApp ya se abrió el {fechaHoraEnvio(enviadoEn)}</AvisoYaEnviado>
+      )}
       <div style={{ fontSize: "0.9rem" }}>
         Para: <b>{exp.cliente?.nombre ?? "Sin cliente"}</b> · {telefono || "sin teléfono"}
       </div>

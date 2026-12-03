@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import type { EntregadoConRetoma } from "@/lib/servicios/completar-datos";
+import { CAMPO_RETOMA } from "@/lib/correo";
 import ModalCorreo from "./ModalCorreo";
 
 /** Clave con la que se recuerda la plantilla elegida para este correo (se recuerda por separado de los botones de las fechas). */
-export const CLAVE_CORREO_RETOMA = "retoma_postventa";
+export const CLAVE_CORREO_RETOMA = CAMPO_RETOMA;
 
 /**
  * Cola de correos para los expedientes con retoma que el listado de la intranet acaba de pasar a Post-venta: un modal de correo por
@@ -35,6 +36,7 @@ export default function ColaCorreosRetoma({
       inicial={{
         id_expediente: actual.id_expediente,
         clave: CLAVE_CORREO_RETOMA,
+        cliente: actual.cliente,
         titulo: `Correo de retoma (${i + 1} de ${lista.length})`,
         aviso: `${actual.cliente}: el listado ha pasado el expediente a Post-venta y deja un coche de retoma${coche ? ` (${coche})` : ""}. Elige una plantilla y envía el correo, o salta este.`,
       }}

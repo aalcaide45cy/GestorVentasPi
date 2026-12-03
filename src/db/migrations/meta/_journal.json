@@ -652,6 +652,13 @@
       "when": 1795884988127,
       "tag": "0092_apunte_columna",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1795971388127,
+      "tag": "0093_sobres_historial",
+      "breakpoints": true
     }
   ]
 }

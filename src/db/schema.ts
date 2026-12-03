@@ -961,6 +961,26 @@ export const correoSobres = pgTable(
   (t) => [primaryKey({ columns: [t.idExpediente, t.campo] })],
 );
 
+/** Histórico de lo hecho a mano con los botones de envío (abrir un WhatsApp con su texto, pasar a verde o a azul), para el Centro de envíos. */
+export const correoSobresHistorial = pgTable(
+  "correo_sobres_historial",
+  {
+    id: serial("id").primaryKey(),
+    idExpediente: integer("id_expediente")
+      .notNull()
+      .references(() => expedientes.idExpediente, { onDelete: "cascade" }),
+    campo: varchar("campo", { length: 24 }).notNull(),
+    verde: boolean("verde").notNull(),
+    /** Texto del WhatsApp abierto (vacío si solo se cambió el color). */
+    texto: text("texto").notNull().default(""),
+    /** A quién (teléfono o nombre). */
+    para: varchar("para", { length: 255 }).notNull().default(""),
+    idUsuario: integer("id_usuario").references(() => usuarios.idUsuario, { onDelete: "set null" }),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("correo_sobres_historial_exp_idx").on(t.idExpediente)],
+);
+
 /** Coches que el vendedor ha marcado como «no se cobra» (nunca van a venir en una rejilla): dejan de salir como pendientes de cobro. */
 export const expedientesNoSeCobra = pgTable("expedientes_no_se_cobra", {
   idExpediente: integer("id_expediente")

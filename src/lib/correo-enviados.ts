@@ -58,12 +58,17 @@ export function marcarCorreoEnviado(campo: string, idExpediente: number): void {
   avisar();
 }
 
-/** Pone a mano el sobre en verde o lo devuelve a azul, y lo guarda. */
-export async function cambiarSobre(campo: string, idExpediente: number, verde: boolean): Promise<void> {
+/** Pone a mano el sobre en verde o lo devuelve a azul, y lo guarda (con el texto del WhatsApp, si lo hay, para el histórico). */
+export async function cambiarSobre(
+  campo: string,
+  idExpediente: number,
+  verde: boolean,
+  extra?: { texto?: string; para?: string },
+): Promise<void> {
   const r = await fetch("/api/correo/enviados", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ campo, idExpediente, verde }),
+    body: JSON.stringify({ campo, idExpediente, verde, ...extra }),
   });
   if (!r.ok) {
     const j = (await r.json().catch(() => ({}))) as { message?: string };
