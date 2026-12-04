@@ -131,7 +131,11 @@ export function numeroWhatsapp(telefono: string): string {
   return n.length >= 10 && n.length <= 15 ? n : "";
 }
 
-export const enlaceWhatsapp = (numero: string, texto: string): string => `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+/**
+ * Enlace para abrir WhatsApp con el texto escrito. Se usa api.whatsapp.com/send y no wa.me: la redirección de wa.me
+ * vuelve a codificar el texto y estropea los emoticonos (salen como «�» o desaparecen).
+ */
+export const enlaceWhatsapp = (numero: string, texto: string): string => `https://api.whatsapp.com/send?phone=${numero}&text=${encodeURIComponent(texto)}`;
 
 /* ---------------- Tiempos de entrega (botón del coche 🚗 en la fecha de expediente) ---------------- */
 

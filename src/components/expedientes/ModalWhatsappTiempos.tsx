@@ -48,9 +48,10 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
       mostrar(e instanceof Error ? e.message : "No se pudo cambiar el color del botón", "error");
     }
   };
-  const abrir = () => {
+  const abrir = async () => {
     window.open(enlaceWhatsapp(numero, texto), "_blank", "noopener,noreferrer");
-    void cambiar(true, texto);
+    // Se espera a que quede guardado: así el histórico del Centro de envíos ya lo enseña al volver
+    await cambiar(true, texto);
     alCerrar();
   };
 
@@ -68,7 +69,7 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
           <button type="button" className="btn btn-secondary" onClick={alCerrar}>
             Cancelar
           </button>
-          <button type="button" className="btn btn-primary" onClick={abrir} disabled={!numero || !texto.trim()}>
+          <button type="button" className="btn btn-primary" onClick={() => void abrir()} disabled={!numero || !texto.trim()}>
             💬 Abrir WhatsApp
           </button>
         </>

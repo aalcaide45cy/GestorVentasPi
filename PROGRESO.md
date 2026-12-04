@@ -14,6 +14,11 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.68.2 (04/12/2026)
+
+- WhatsApp: el enlace se abre con api.whatsapp.com/send en vez de wa.me, cuya redirección estropeaba los emoticonos de las plantillas.
+- Centro de envíos: el histórico se actualiza nada más abrir un WhatsApp (antes había que cerrar y volver a entrar, porque se recargaba antes de guardarse).
+
 ## Versión 1.68.1 (04/12/2026)
 
 - Centro de envíos: el histórico enseña los WhatsApp con el mismo formato que los correos (fecha, tipo, mensaje → destinatario, estado y «Ver»), con una etiqueta de canal «✉️ Email» o «💬 WhatsApp» en cada fila. «Ver» de un WhatsApp abre el texto enviado.

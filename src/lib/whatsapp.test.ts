@@ -27,7 +27,8 @@ describe("mensaje de WhatsApp", () => {
     expect(numeroWhatsapp("0033612345678")).toBe("33612345678");
     expect(numeroWhatsapp("912345678")).toBe("");
     expect(numeroWhatsapp("")).toBe("");
-    expect(enlaceWhatsapp("34600000001", "Hola\nadiós")).toBe("https://wa.me/34600000001?text=Hola%0Aadi%C3%B3s");
+    expect(enlaceWhatsapp("34600000001", "Hola\nadiós")).toBe("https://api.whatsapp.com/send?phone=34600000001&text=Hola%0Aadi%C3%B3s");
+    expect(enlaceWhatsapp("34600000001", "Hola 😊👍")).toBe("https://api.whatsapp.com/send?phone=34600000001&text=Hola%20%F0%9F%98%8A%F0%9F%91%8D");
   });
 });
 
