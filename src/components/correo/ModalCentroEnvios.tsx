@@ -179,6 +179,7 @@ export default function ModalCentroEnvios({ exp, alCerrar }: { exp: ExpedienteDt
   const [manuales, setManuales] = useState<EnvioManualDto[]>([]);
   const [abierto, setAbierto] = useState<{ envio: Envio; plantilla: number | null } | null>(null);
   const [viendo, setViendo] = useState<CorreoDto | null>(null);
+  const [viendoWa, setViendoWa] = useState<EnvioManualDto | null>(null);
 
   const cargar = useCallback(() => {
     const q = new URLSearchParams({ id_expediente: String(exp.id_expediente) });
@@ -316,51 +317,57 @@ export default function ModalCentroEnvios({ exp, alCerrar }: { exp: ExpedienteDt
             <span style={{ color: "var(--text-muted)", fontSize: "0.88rem" }}>Todavía no se ha enviado nada desde la app a este expediente.</span>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-              {historico.map((h) =>
-                h.tipo === "correo" ? (
-                  <div
-                    key={`c${h.c.id}`}
-                    style={{ display: "flex", gap: "10px", alignItems: "center", fontSize: "0.85rem", padding: "5px 8px", borderBottom: "1px solid var(--border-light)", flexWrap: "wrap" }}
-                  >
-                    <span style={{ color: "var(--text-muted)", minWidth: "150px" }}>{fechaHoraEnvio(h.fecha)}</span>
-                    <span style={{ minWidth: "150px" }}>{h.c.campo ? (NOMBRE_CAMPO[h.c.campo] ?? h.c.campo) : "✉️ Correo"}</span>
-                    <span style={{ flex: 1, minWidth: "200px" }}>
-                      {h.c.asunto || "(sin asunto)"} <span style={{ color: "var(--text-muted)" }}>→ {h.c.para || "sin destinatario"}</span>
-                    </span>
-                    <span style={{ color: ESTADO_CORREO[h.c.estado].color, fontWeight: 600 }}>{ESTADO_CORREO[h.c.estado].texto}</span>
-                    <button type="button" className="btn btn-secondary" style={{ padding: "2px 8px", fontSize: "0.78rem" }} onClick={() => setViendo(h.c)}>
-                      Ver
-                    </button>
-                  </div>
-                ) : (
-                  <div key={`m${h.m.id}`} style={{ fontSize: "0.85rem", padding: "5px 8px", borderBottom: "1px solid var(--border-light)" }}>
-                    <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+              {historico.map((h) => {
+                const fila: CSSProperties = { display: "flex", gap: "10px", alignItems: "center", fontSize: "0.85rem", padding: "5px 8px", borderBottom: "1px solid var(--border-light)", flexWrap: "wrap" };
+                const boton = { padding: "2px 8px", fontSize: "0.78rem" };
+                if (h.tipo === "correo") {
+                  return (
+                    <div key={`c${h.c.id}`} style={fila}>
                       <span style={{ color: "var(--text-muted)", minWidth: "150px" }}>{fechaHoraEnvio(h.fecha)}</span>
-                      <span style={{ minWidth: "150px" }}>{NOMBRE_CAMPO[h.m.campo] ?? h.m.campo}</span>
+                      <Canal tipo="correo" />
+                      <span style={{ minWidth: "150px" }}>{h.c.campo ? (NOMBRE_CAMPO[h.c.campo] ?? h.c.campo) : "Correo"}</span>
                       <span style={{ flex: 1, minWidth: "200px" }}>
-                        {h.m.texto
-                          ? `WhatsApp abierto${h.m.para ? ` → ${h.m.para}` : ""}`
-                          : h.m.verde
-                            ? "Marcado como enviado a mano"
-                            : "Vuelto a azul a mano"}
-                        {h.m.usuario ? <span style={{ color: "var(--text-muted)" }}> · {h.m.usuario}</span> : null}
+                        {h.c.asunto || "(sin asunto)"} <span style={{ color: "var(--text-muted)" }}>→ {h.c.para || "sin destinatario"}</span>
                       </span>
+                      <span style={{ color: ESTADO_CORREO[h.c.estado].color, fontWeight: 600 }}>{ESTADO_CORREO[h.c.estado].texto}</span>
+                      <button type="button" className="btn btn-secondary" style={boton} onClick={() => setViendo(h.c)}>
+                        Ver
+                      </button>
                     </div>
-                    {h.m.texto && (
-                      <details style={{ marginTop: "4px" }}>
-                        <summary style={{ cursor: "pointer", color: "var(--primary)", fontSize: "0.8rem" }}>Ver el mensaje</summary>
-                        <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: "0.84rem", margin: "6px 0 0", padding: "8px", background: "var(--bg-card)", borderRadius: "var(--radius-sm)" }}>
-                          {h.m.texto}
-                        </pre>
-                      </details>
+                  );
+                }
+                const m = h.m;
+                const esWa = m.campo.startsWith("whatsapp");
+                const primeraLinea = m.texto.split("\n").find((l) => l.trim()) ?? "";
+                return (
+                  <div key={`m${m.id}`} style={fila}>
+                    <span style={{ color: "var(--text-muted)", minWidth: "150px" }}>{fechaHoraEnvio(h.fecha)}</span>
+                    <Canal tipo={esWa ? "whatsapp" : "correo"} />
+                    <span style={{ minWidth: "150px" }}>{NOMBRE_CAMPO[m.campo] ?? m.campo}</span>
+                    <span style={{ flex: 1, minWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={m.texto || undefined}>
+                      {m.texto ? primeraLinea : m.verde ? "Marcado como enviado a mano" : "Vuelto a azul a mano"}{" "}
+                      <span style={{ color: "var(--text-muted)" }}>
+                        {m.para ? `→ ${m.para}` : ""}
+                        {m.usuario ? ` · ${m.usuario}` : ""}
+                      </span>
+                    </span>
+                    <span style={{ color: m.verde ? "var(--success)" : "var(--text-muted)", fontWeight: 600 }}>{m.texto ? "✅ Abierto" : m.verde ? "✋ A mano" : "🔵 A azul"}</span>
+                    {m.texto ? (
+                      <button type="button" className="btn btn-secondary" style={boton} onClick={() => setViendoWa(m)}>
+                        Ver
+                      </button>
+                    ) : (
+                      <span style={{ ...boton, visibility: "hidden" }} aria-hidden="true">
+                        Ver
+                      </span>
                     )}
                   </div>
-                ),
-              )}
+                );
+              })}
             </div>
           )}
           <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-            Del WhatsApp se guarda el texto desde hoy; de los anteriores solo se sabe la fecha (sale en su fila de arriba).
+            Del WhatsApp se guarda el texto desde el 03/12/2026; de los anteriores solo se sabe la fecha (sale en su fila de arriba).
           </span>
         </div>
       </Modal>
@@ -383,6 +390,47 @@ export default function ModalCentroEnvios({ exp, alCerrar }: { exp: ExpedienteDt
       {abierto?.envio.campo === CAMPO_WHATSAPP_SEGURO && <ModalWhatsappSeguro exp={exp} alCerrar={cerrarEnvio} />}
       {abierto?.envio.campo === CAMPO_WHATSAPP && <ModalWhatsapp exp={exp} alCerrar={cerrarEnvio} />}
       {viendo && <ModalCorreo correo={viendo} alCerrar={cerrarEnvio} alGuardar={cerrarEnvio} />}
+      {viendoWa && (
+        <Modal
+          titulo={`💬 ${NOMBRE_CAMPO[viendoWa.campo] ?? "WhatsApp"} · ${fechaHoraEnvio(viendoWa.creado_en)}`}
+          ancho="min(calc(96 * var(--uvw)), 560px)"
+          pie={
+            <button type="button" className="btn btn-secondary" onClick={() => setViendoWa(null)}>
+              Cerrar
+            </button>
+          }
+        >
+          <div style={{ fontSize: "0.88rem", color: "var(--text-secondary)" }}>
+            Para: <b>{viendoWa.para || "—"}</b>
+            {viendoWa.usuario ? ` · abierto por ${viendoWa.usuario}` : ""}
+          </div>
+          <pre style={{ whiteSpace: "pre-wrap", fontFamily: "inherit", fontSize: "0.9rem", lineHeight: 1.45, margin: 0, padding: "10px", background: "var(--bg-card)", borderRadius: "var(--radius-sm)" }}>{viendoWa.texto}</pre>
+        </Modal>
+      )}
     </>
+  );
+}
+
+/** Etiqueta del canal en el histórico: correo (azul) o WhatsApp (verde). */
+function Canal({ tipo }: { tipo: "correo" | "whatsapp" }) {
+  const wa = tipo === "whatsapp";
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "4px",
+        minWidth: "92px",
+        justifyContent: "center",
+        padding: "1px 8px",
+        borderRadius: "999px",
+        fontSize: "0.74rem",
+        fontWeight: 700,
+        color: wa ? "var(--success)" : "var(--primary)",
+        background: wa ? "rgba(34,197,94,0.14)" : "rgba(59,130,246,0.14)",
+      }}
+    >
+      {wa ? "💬 WhatsApp" : "✉️ Email"}
+    </span>
   );
 }

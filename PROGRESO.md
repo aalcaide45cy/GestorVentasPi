@@ -14,6 +14,10 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.68.1 (04/12/2026)
+
+- Centro de envíos: el histórico enseña los WhatsApp con el mismo formato que los correos (fecha, tipo, mensaje → destinatario, estado y «Ver»), con una etiqueta de canal «✉️ Email» o «💬 WhatsApp» en cada fila. «Ver» de un WhatsApp abre el texto enviado.
+
 ## Versión 1.68.0 (04/12/2026)
 
 - **Conceptos del mes de la rejilla nueva** (paso 1 del plan de adaptación): venta de servicios, calidad del mes, regularización del mes anterior y otros ajustes. Se apuntan por vendedor y mes en «Tu liquidación» (cotejo de rejillas), suman al neto (en negativo restan) y cada cambio recalcula la liquidación (con versión si estaba revisada o cerrada). El bruto de los coches no cambia.
