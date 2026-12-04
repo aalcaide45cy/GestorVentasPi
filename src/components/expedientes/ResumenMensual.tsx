@@ -803,7 +803,13 @@ export default function ResumenMensual({
                 </div>
                 <div>
                   Comisión bruta: <strong>{euros(m.bruto)}</strong> ·
-                  Penalización: <strong>{euros(m.penalizacion)}</strong> · Neta:{" "}
+                  Penalización: <strong>{euros(m.penalizacion)}</strong> ·{" "}
+                  {m.neto !== Math.max(0, m.bruto - m.penalizacion) && (
+                    <>
+                      Conceptos del mes: <strong>{euros(m.neto - Math.max(0, m.bruto - m.penalizacion))}</strong> ·{" "}
+                    </>
+                  )}
+                  Neta:{" "}
                   <strong>{euros(m.neto)}</strong>
                 </div>
                 <div>

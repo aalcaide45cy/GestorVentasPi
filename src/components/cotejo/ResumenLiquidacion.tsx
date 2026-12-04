@@ -1,5 +1,6 @@
 "use client";
 
+import ConceptosMes from "@/components/comisiones/ConceptosMes";
 import { useCarga } from "@/components/comisiones/useCarga";
 import TablaDatos, { type ColumnaTabla } from "@/components/TablaDatos";
 import { columnasVehiculo } from "@/components/etiquetas";
@@ -71,6 +72,11 @@ export default function ResumenLiquidacion({ usuario, mes, sinCoches }: { usuari
         )}
         <Cifra etiqueta="Bruto">{euros(r.totales.bruto)}</Cifra>
         {r.totales.penalizacion > 0 && <Cifra etiqueta="Penalización">{euros(r.totales.penalizacion)}</Cifra>}
+        {r.totales.conceptosMes !== 0 && (
+          <Cifra etiqueta="Conceptos del mes" ayuda="Servicios, calidad, regularización y otros ajustes apuntados abajo">
+            {euros(r.totales.conceptosMes)}
+          </Cifra>
+        )}
         <Cifra etiqueta="Neto a cobrar">{euros(r.totales.neto)}</Cifra>
       </div>
 
@@ -101,6 +107,8 @@ export default function ResumenLiquidacion({ usuario, mes, sinCoches }: { usuari
           pie={(fs) => ({ concepto: `${fs.length} concepto${fs.length === 1 ? "" : "s"}`, importe: euros(fs.reduce((t, b) => t + b.importe, 0)) })}
         />
       </div>
+
+      <ConceptosMes usuario={usuario} mes={mes} />
     </section>
   );
 }

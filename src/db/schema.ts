@@ -777,6 +777,26 @@ export const pendientesCobro = pgTable("pendientes_cobro", {
   notas: text("notas"),
 });
 
+/** Conceptos mensuales de la rejilla de la empresa por vendedor (venta de servicios, calidad, regularización, otros ajustes). Suman al neto. */
+export const comisionConceptosMes = pgTable(
+  "comision_conceptos_mes",
+  {
+    id: serial("id").primaryKey(),
+    idUsuario: integer("id_usuario")
+      .notNull()
+      .references(() => usuarios.idUsuario, { onDelete: "cascade" }),
+    mes: varchar("mes", { length: 7 }).notNull(),
+    /** servicios | calidad | regularizacion | otros */
+    tipo: varchar("tipo", { length: 20 }).notNull(),
+    concepto: text("concepto").notNull().default(""),
+    /** Céntimos; negativo para descontar. */
+    importe: integer("importe").notNull(),
+    notas: text("notas").notNull().default(""),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("comision_conceptos_mes_usuario_mes_idx").on(t.idUsuario, t.mes)],
+);
+
 export const commissionPlanPending = pgTable("commission_plan_pending", {
   id: serial("id").primaryKey(),
   idPlan: refPlan(),

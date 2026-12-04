@@ -14,6 +14,12 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.68.0 (04/12/2026)
+
+- **Conceptos del mes de la rejilla nueva** (paso 1 del plan de adaptación): venta de servicios, calidad del mes, regularización del mes anterior y otros ajustes. Se apuntan por vendedor y mes en «Tu liquidación» (cotejo de rejillas), suman al neto (en negativo restan) y cada cambio recalcula la liquidación (con versión si estaba revisada o cerrada). El bruto de los coches no cambia.
+- Motor: `calcularMes` recibe los conceptos del mes como quinto parámetro opcional; nuevos `conceptosMes` y `totalConceptosMes` en el resultado. Tabla `comision_conceptos_mes` (migración 0094). 3 pruebas nuevas.
+- Cómo probarlo: Comisiones → cotejo de octubre 2026 → «Conceptos del mes» → añadir servicios 220 € y calidad 78 €; el neto pasa de 1.745,00 € a 2.043,00 €.
+
 ## Versión 1.67.0 (03/12/2026)
 
 - Expedientes: estrella roja ★ en F. Exp. que abre el **Centro de envíos** del expediente: datos del cliente, una fila por cada correo y WhatsApp de los botones de la lista (en el orden del proceso, con su estado: pendiente, falta la fecha, en la cola o enviado y cuándo), enviar o reenviar (el reenvío pide confirmación), pasar a verde/azul a mano, y el histórico de correos y WhatsApp del expediente.

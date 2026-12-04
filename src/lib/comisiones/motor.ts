@@ -1,4 +1,5 @@
 import type {
+  ConceptoMesMotor,
   AmbitoTasa,
   ApuntePuntos,
   CategoriaVenta,
@@ -112,6 +113,8 @@ function resultadoVacio(mes: Mes, idVendedor: number, idPlan: number | null, avi
     lineas: [],
     bruto: 0,
     penalizacion: 0,
+    conceptosMes: [],
+    totalConceptosMes: 0,
     neto: 0,
     mesPago: sumarMeses(mes, 1),
     apuntesPuntos: [],
@@ -129,6 +132,24 @@ function nombreModelo(plan: PlanMotor, id: number | null): string {
  * a la red ni a la fecha del sistema, y nunca lanza por un dato malo (12.1).
  */
 export function calcularMes(
+  plan: PlanMotor | null,
+  vendedor: VendedorMotor,
+  mes: Mes,
+  expedientes: ExpedienteMotor[],
+  conceptosMes: ConceptoMesMotor[] = [],
+): ResultadoMes {
+  const base = calcularMesSinConceptos(plan, vendedor, mes, expedientes);
+  const validos: ConceptoMesMotor[] = [];
+  for (const c of conceptosMes) {
+    if (Number.isSafeInteger(c.importe)) validos.push(c);
+    else base.avisos.push(`Importe no válido en el concepto del mes «${c.concepto}»: no se suma`);
+  }
+  const total = validos.reduce((s, c) => s + c.importe, 0);
+  // Los conceptos del mes van aparte del bruto de los coches; la regularización puede ser negativa
+  return { ...base, conceptosMes: validos, totalConceptosMes: total, neto: base.neto + total };
+}
+
+function calcularMesSinConceptos(
   plan: PlanMotor | null,
   vendedor: VendedorMotor,
   mes: Mes,
@@ -355,6 +376,8 @@ export function calcularMes(
     lineas: lineasOrd,
     bruto,
     penalizacion,
+    conceptosMes: [],
+    totalConceptosMes: 0,
     neto,
     mesPago: sumarMeses(mes, 1),
     apuntesPuntos: apuntes,

@@ -17,6 +17,7 @@ import {
   commissionRules,
   commissionUsedRates,
   commissionVoPatterns,
+  comisionConceptosMes,
   estadoVehiculo,
   expedientes,
   libroPuntos,
@@ -32,6 +33,9 @@ import {
   mesesAfectados,
   seleccionarPlan,
   type CategoriaVenta,
+  type ConceptoMesMotor,
+  TIPOS_CONCEPTO_MES,
+  type TipoConceptoMes,
   type Clase,
   type ExpedienteMotor,
   type PlanMotor,
@@ -232,7 +236,19 @@ export async function calcularVendedorMes(ej: Ejecutor, idVendedor: number, mes:
   const vendedor = await cargarVendedor(ej, idVendedor);
   if (!vendedor) return null;
   const plan = await planDelMes(ej, mes);
-  return calcularMes(plan, vendedor, mes, expedientesPrecargados ?? (await cargarExpedientesMotor(ej, idVendedor, { desde: mes, hasta: mes })));
+  return calcularMes(plan, vendedor, mes, expedientesPrecargados ?? (await cargarExpedientesMotor(ej, idVendedor, { desde: mes, hasta: mes })), await cargarConceptosMes(ej, idVendedor, mes));
+}
+
+const esTipoConceptoMes = (t: string): t is TipoConceptoMes => (TIPOS_CONCEPTO_MES as readonly string[]).includes(t);
+
+/** Conceptos mensuales del vendedor (servicios, calidad, regularización, otros) para el motor. */
+export async function cargarConceptosMes(ej: Ejecutor, idVendedor: number, mes: string): Promise<ConceptoMesMotor[]> {
+  const filas = await ej
+    .select({ tipo: comisionConceptosMes.tipo, concepto: comisionConceptosMes.concepto, importe: comisionConceptosMes.importe })
+    .from(comisionConceptosMes)
+    .where(and(eq(comisionConceptosMes.idUsuario, idVendedor), eq(comisionConceptosMes.mes, mes)))
+    .orderBy(comisionConceptosMes.id);
+  return filas.map((f) => ({ tipo: esTipoConceptoMes(f.tipo) ? f.tipo : "otros", concepto: f.concepto, importe: f.importe }));
 }
 
 /* ------------------------------------------------------------------ */

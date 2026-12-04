@@ -618,3 +618,31 @@ describe("columna Preference", () => {
     expect(l.conceptos.some((c) => c.concepto === "financiacion")).toBe(false);
   });
 });
+
+describe("conceptos del mes (rejilla de la empresa)", () => {
+  it("servicios y calidad suman al neto aparte del bruto; la regularización negativa resta", () => {
+    const e = [exp(1, { fechaMatriculacion: "2026-06-10", comisionCocheManual: 10000 })];
+    const sin = calcularMes(plan(), V, "2026-06", e);
+    const con = calcularMes(plan(), V, "2026-06", e, [
+      { tipo: "servicios", concepto: "Penetración 140 %", importe: 22000 },
+      { tipo: "calidad", concepto: "", importe: 7800 },
+      { tipo: "regularizacion", concepto: "Septiembre", importe: -1500 },
+    ]);
+    expect(con.bruto).toBe(sin.bruto);
+    expect(con.totalConceptosMes).toBe(28300);
+    expect(con.neto).toBe(sin.neto + 28300);
+    expect(con.conceptosMes).toHaveLength(3);
+  });
+
+  it("un importe no válido no se suma y deja aviso", () => {
+    const r = calcularMes(plan(), V, "2026-06", [], [{ tipo: "otros", concepto: "Malo", importe: 1.5 }]);
+    expect(r.totalConceptosMes).toBe(0);
+    expect(r.avisos.some((a) => a.includes("Malo"))).toBe(true);
+  });
+
+  it("sin conceptos el resultado no cambia", () => {
+    const r = calcularMes(plan(), V, "2026-06", []);
+    expect(r.conceptosMes).toEqual([]);
+    expect(r.totalConceptosMes).toBe(0);
+  });
+});

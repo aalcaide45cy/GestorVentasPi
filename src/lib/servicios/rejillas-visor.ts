@@ -99,17 +99,18 @@ export interface ResumenLiquidacionMes {
   bonus: (LineaResumen & { concepto: string; importe: number; puntos: number })[];
   /** Comisión de cada coche, sin financiación ni bonus. */
   porCoche: (LineaResumen & { clase: "VN" | "VO"; cuenta: boolean; importeCoche: number; puntos: number })[];
-  totales: { coches: number; bruto: number; penalizacion: number; neto: number };
+  /** Suma de los conceptos mensuales (servicios, calidad, regularización, otros), ya incluida en el neto. */
+  totales: { coches: number; bruto: number; penalizacion: number; conceptosMes: number; neto: number };
 }
 
 /** Lo que dice TU liquidación de un mes, con las cifras que se cotejan con la rejilla de la empresa. */
 export async function resumenLiquidacionMes(ej: Ejecutor, idUsuario: number, mes: string): Promise<ResumenLiquidacionMes> {
   const r = await calcularVendedorMes(ej, idUsuario, mes);
-  const vacio: ResumenLiquidacionMes = { mes, hayPlan: false, tramo: 0, objetivoX: 0, puntosMes: 0, coches: { total: 0, nuevos: 0, usados: 0 }, creditos: { numero: 0, importe: 0 }, preference: { numero: 0, importe: 0 }, box3: { numero: 0, importe: 0 }, bonus: [], porCoche: [], totales: { coches: 0, bruto: 0, penalizacion: 0, neto: 0 } };
+  const vacio: ResumenLiquidacionMes = { mes, hayPlan: false, tramo: 0, objetivoX: 0, puntosMes: 0, coches: { total: 0, nuevos: 0, usados: 0 }, creditos: { numero: 0, importe: 0 }, preference: { numero: 0, importe: 0 }, box3: { numero: 0, importe: 0 }, bonus: [], porCoche: [], totales: { coches: 0, bruto: 0, penalizacion: 0, conceptosMes: 0, neto: 0 } };
   if (!r || r.idPlan === null) return vacio;
   const info = await describirExpedientes(ej, r.lineas.map((l) => l.idExpediente));
   const de = (id: number): LineaResumen => ({ idExpediente: id, matricula: info[String(id)]?.matricula ?? null, cliente: info[String(id)]?.cliente ?? "Sin cliente", vehiculo: info[String(id)]?.vehiculo ?? "sin modelo" });
-  const res: ResumenLiquidacionMes = { ...vacio, hayPlan: true, tramo: r.tramo, objetivoX: r.objetivoX, puntosMes: r.puntosMes, totales: { coches: 0, bruto: r.bruto, penalizacion: r.penalizacion, neto: r.neto } };
+  const res: ResumenLiquidacionMes = { ...vacio, hayPlan: true, tramo: r.tramo, objetivoX: r.objetivoX, puntosMes: r.puntosMes, totales: { coches: 0, bruto: r.bruto, penalizacion: r.penalizacion, conceptosMes: r.totalConceptosMes, neto: r.neto } };
   for (const l of r.lineas) {
     if (l.cuenta) {
       res.coches.total++;

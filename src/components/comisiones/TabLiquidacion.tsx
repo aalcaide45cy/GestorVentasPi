@@ -321,6 +321,9 @@ export default function TabLiquidacion({ plan, cat, hayCambios }: PropsPestana &
               <span>Tramo: <b>{etiquetaTramo(detalle.liquidacion.tramo)}</b></span>
               <span>Bruto: <b>{euros(detalle.liquidacion.bruto)}</b></span>
               <span>Penalización: <b>{euros(detalle.liquidacion.penalizacion)}</b></span>
+              {detalle.liquidacion.neto !== Math.max(0, detalle.liquidacion.bruto - detalle.liquidacion.penalizacion) && (
+                <span title="Servicios, calidad, regularización y otros ajustes del mes">Conceptos del mes: <b>{euros(detalle.liquidacion.neto - Math.max(0, detalle.liquidacion.bruto - detalle.liquidacion.penalizacion))}</b></span>
+              )}
               <span>Neto: <b>{euros(detalle.liquidacion.neto)}</b></span>
             </div>
             {detalle.liquidacion.tasaIntervencion.length > 0 && (

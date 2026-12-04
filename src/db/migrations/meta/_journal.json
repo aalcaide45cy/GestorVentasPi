@@ -659,6 +659,13 @@
       "when": 1795971388127,
       "tag": "0093_sobres_historial",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1795971389127,
+      "tag": "0094_conceptos_mes",
+      "breakpoints": true
     }
   ]
 }

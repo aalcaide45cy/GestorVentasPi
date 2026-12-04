@@ -22,6 +22,23 @@ export type EventoRegla = "pedido" | "afectacion" | "matriculacion" | "cobro" | 
  */
 export type EventoConcepto = "pedido" | "afectacion" | "rci" | "matriculacion" | "fecha_matriculacion" | "facturacion" | "entrega" | "cobro";
 
+/** Tipos de concepto mensual de la rejilla de la empresa (no van ligados a ningún coche). */
+export const TIPOS_CONCEPTO_MES = ["servicios", "calidad", "regularizacion", "otros"] as const;
+export type TipoConceptoMes = (typeof TIPOS_CONCEPTO_MES)[number];
+export const ETIQUETAS_CONCEPTO_MES: Record<TipoConceptoMes, string> = {
+  servicios: "Venta de servicios",
+  calidad: "Calidad del mes",
+  regularizacion: "Regularización mes anterior",
+  otros: "Otros ajustes",
+};
+
+/** Línea mensual por vendedor que suma (o resta, si es negativa) al neto: venta de servicios, calidad, regularización, otros ajustes. */
+export interface ConceptoMesMotor {
+  tipo: TipoConceptoMes;
+  concepto: string;
+  importe: Centimos;
+}
+
 export interface ConceptoEspecialMotor {
   titulo: string;
   importe: Centimos;
@@ -362,6 +379,9 @@ export interface ResultadoMes {
   lineas: LineaExpediente[];
   bruto: Centimos;
   penalizacion: Centimos;
+  /** Conceptos mensuales del vendedor (servicios, calidad, regularización, otros) y su suma; ya incluidos en `neto`. */
+  conceptosMes: ConceptoMesMotor[];
+  totalConceptosMes: Centimos;
   neto: Centimos;
   mesPago: Mes;
   apuntesPuntos: ApuntePuntos[];
