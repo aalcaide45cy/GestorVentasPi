@@ -202,7 +202,7 @@ export interface DatosApp {
   total: number;
 }
 
-export type Bloque = "coches" | "importes" | "adicionales" | "realizacion";
+export type Bloque = "coches" | "importes" | "adicionales" | "total" | "realizacion";
 export type EstadoCruce = "ok" | "distinto" | "falta_en_hoja" | "falta_en_app";
 
 export interface LineaCruce {
@@ -273,13 +273,14 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
       clave: `concepto:${def.clave}`,
       bloque: BLOQUE_DE[def.clave],
       titulo: def.etiqueta,
-      hoja: hImp === null ? "sin leer" : `${unidades(h?.unidades)}${eur(hImp)}`,
+      // Una casilla vacía en un concepto sin unidades (regularización, otros…) es que no hay nada ese mes
+      hoja: hImp === null ? (def.porUnidad ? "sin leer" : "vacío") : `${unidades(h?.unidades)}${eur(hImp)}`,
       app: `${unidades(a.unidades)}${eur(a.importe)}`,
       estado: ok ? "ok" : "distinto",
       diferencia: hImp === null ? undefined : hImp - a.importe,
     });
   }
-  res.push({ clave: "total", bloque: "importes", titulo: "TOTAL A PERCIBIR", hoja: eur(hoja.total), app: eur(app.total), estado: hoja.total === app.total ? "ok" : "distinto", diferencia: hoja.total === null ? undefined : hoja.total - app.total });
+  res.push({ clave: "total", bloque: "total", titulo: "TOTAL A PERCIBIR", hoja: eur(hoja.total), app: eur(app.total), estado: hoja.total === app.total ? "ok" : "distinto", diferencia: hoja.total === null ? undefined : hoja.total - app.total });
 
   const r = hoja.realizacion;
   const fila = (clave: string, titulo: string, h: number | null, a: number | null, fmt: (n: number) => string = String) =>

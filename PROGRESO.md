@@ -14,6 +14,10 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.70.1 (04/12/2026)
+
+- Validar rejilla, revisada en el navegador con un clon de los datos reales: lo que cuadra sale en una sola línea y lo que no cuadra va primero en cada bloque; el total tiene su propio bloque al final; una casilla vacía de regularización u otros ajustes sale como «vacío» (no «sin leer»); en móvil la hoja y el cruce se ponen uno debajo del otro; quitado un texto de ayuda repetido en la pestaña. Comprobado de principio a fin: aparcar con nota, deshacer y pasar servicios y calidad a los conceptos del mes (octubre queda validada, 2.043,00 € = 2.043,00 €).
+
 ## Versión 1.70.0 (04/12/2026)
 
 - **Validar rejilla (formato nuevo, escaneada)**: nueva pestaña en el cotejo. Se sube el PDF escaneado; la app gira cada cara hasta leerla bien con OCR, interpreta realización, conceptos (A volumen, B VO, C Preference / Plus Dacia / otras financieras, D servicios, acciones + calidad, regularización, otros), total, acciones y calidad, y los vehículos que computan con «Financiado MFS». Lo cruza con la liquidación de la app en tres bloques (coches primero: los que faltan en la hoja salen en rojo; importes por concepto; adicionales) más la realización. Ventana con la hoja escaneada al lado (caras y zoom); cada línea que no cuadra se da por buena o se aparca con nota; la rejilla queda «Por validar», «Aparcada» o «Validada». Se puede corregir lo leído (lo del OCR se guarda aparte) y pasar servicios y calidad a los conceptos del mes con un clic.

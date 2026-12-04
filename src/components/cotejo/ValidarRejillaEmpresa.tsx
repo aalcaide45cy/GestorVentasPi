@@ -24,6 +24,7 @@ const BLOQUES: { id: Bloque; titulo: string; ayuda: string }[] = [
   { id: "coches", titulo: "1 · Coches", ayuda: "Lo más importante: que estén todos los que cuentan este mes y con la financiación bien." },
   { id: "importes", titulo: "2 · Importes por concepto", ayuda: "Unidades y euros de la hoja frente a lo que calcula la app." },
   { id: "adicionales", titulo: "3 · Adicionales", ayuda: "Venta de servicios, acciones y calidad, regularización y otros ajustes." },
+  { id: "total", titulo: "Total a percibir", ayuda: "La suma de todo: el total de la hoja frente al neto de la app." },
   { id: "realizacion", titulo: "Realización (informativo)", ayuda: "Coches, financiadas, tasa y escalón que pone la hoja." },
 ];
 
@@ -76,9 +77,6 @@ export default function ValidarRejillaEmpresa({ vendedores, idUsuarioActual, esA
           <input type="month" className="form-input" value={mesManual} onChange={(e) => setMesManual(e.target.value)} style={{ width: "auto" }} />
         </label>
       </div>
-      <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-secondary)" }}>
-        Para la liquidación del formato nuevo (desde octubre de 2026). Sube el PDF escaneado tal como te lo dan: la app lo lee, lo cruza con tu liquidación y te enseña la hoja al lado para ir validando línea a línea.
-      </p>
       {lista.length === 0 ? (
         <p style={{ color: "var(--text-muted)" }}>Todavía no has subido ninguna rejilla del formato nuevo.</p>
       ) : (
@@ -183,7 +181,7 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
       {!d ? (
         <p>Cargando…</p>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "14px", minHeight: 0 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: "14px", minHeight: 0 }}>
           {/* Hoja escaneada */}
           <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 }}>
             <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
@@ -245,7 +243,8 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
                 </div>
                 {d.estado === "sin_plan" && <p style={{ color: "var(--danger)" }}>No hay plan de comisiones para {nombreMes(d.mes)}: no se puede cruzar.</p>}
                 {BLOQUES.map((b) => {
-                  const lineas = d.lineas.filter((l) => l.bloque === b.id && (!soloProblemas || l.estado !== "ok"));
+                  // Lo que no cuadra, primero
+                  const lineas = d.lineas.filter((l) => l.bloque === b.id && (!soloProblemas || l.estado !== "ok")).sort((x, y) => Number(x.estado === "ok") - Number(y.estado === "ok"));
                   const total = d.lineas.filter((l) => l.bloque === b.id);
                   const malas = total.filter((l) => l.estado !== "ok").length;
                   return (
@@ -294,6 +293,16 @@ function FilaCruce({
   validar: (clave: string, decision: "correcto" | "aparcado" | null, nota?: string) => Promise<void>;
 }) {
   const mala = l.estado !== "ok";
+  if (!mala) {
+    // Lo que cuadra, en una sola línea: así lo que hay que mirar destaca
+    return (
+      <div style={{ display: "flex", gap: "8px", alignItems: "baseline", flexWrap: "wrap", borderLeft: "4px solid var(--success)", padding: "2px 8px", fontSize: "0.82rem" }} title={`Hoja: ${l.hoja}\nApp: ${l.app}`}>
+        <span>✅</span>
+        <b style={{ flex: "1 1 180px", minWidth: 0 }}>{l.titulo}</b>
+        <span style={{ color: "var(--text-secondary)" }}>{l.bloque === "coches" || l.hoja === l.app ? l.app : `${l.hoja} · app ${l.app}`}</span>
+      </div>
+    );
+  }
   const color = !mala ? "var(--success)" : v?.decision === "correcto" ? "var(--success)" : v?.decision === "aparcado" ? "var(--primary)" : l.estado === "falta_en_hoja" ? "var(--danger)" : "var(--warning)";
   const boton: CSSProperties = { padding: "1px 8px", fontSize: "0.78rem" };
   return (
