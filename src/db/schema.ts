@@ -589,6 +589,8 @@ export const commissionFinanceRates = pgTable(
     concepto: varchar("concepto", { length: 80 }).notNull().default(""),
     /** Si tiene valor, la condición de la tasa compara la tasa real con este % en lugar de con el objetivo del plan. */
     tasaUmbral: integer("tasa_umbral"),
+    /** Condiciones de tasa adicionales (todas deben cumplirse además de la principal). */
+    condicionesExtra: jsonb("condiciones_extra").$type<{ tasaIntervencion: "cumplida" | "no_cumplida" | "indiferente"; tasaAmbito: "marca" | "global" | "vo"; tasaUmbral: number | null }[]>().notNull().default([]),
   },
   (t) => [uniqueIndex("commission_finance_rates_uq").on(t.idPlan, t.idMarca, t.tipoFinanciacion, t.aplicaA, t.tasaIntervencion, t.tasaAmbito, t.concepto, sql`coalesce(${t.tasaUmbral}, -1)`)],
 );
@@ -612,6 +614,8 @@ export const commissionPreferenceRules = pgTable("commission_preference_rules", 
   concepto: varchar("concepto", { length: 80 }).notNull().default(""),
   /** Si tiene valor, la condición de la tasa compara la tasa real con este % en lugar de con el objetivo del plan. */
   tasaUmbral: integer("tasa_umbral"),
+  /** Condiciones de tasa adicionales (todas deben cumplirse además de la principal). */
+  condicionesExtra: jsonb("condiciones_extra").$type<{ tasaIntervencion: "cumplida" | "no_cumplida" | "indiferente"; tasaAmbito: "marca" | "global" | "vo"; tasaUmbral: number | null }[]>().notNull().default([]),
 });
 
 /** Columnas comunes de reglas y bonus (las penalizaciones son bonus con `es_penalizacion`). */

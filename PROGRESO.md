@@ -14,6 +14,12 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.69.0 (04/12/2026)
+
+- **Varias condiciones de tasa en una misma línea** de financiación o regla Preference («Y además otra tasa» en Comisiones › Planes › Financiación): la línea solo se cobra si se cumplen todas. Columna `condiciones_extra` (migración 0095), motor y plantillas de plan; 4 pruebas nuevas.
+- Planes de octubre, noviembre y diciembre 2026 ajustados a la rejilla nueva: Preference 75 € (Renault y Dacia) solo con tasa global ≥ 65 %; Plus Dacia 50 € (Crédito y Preference) con tasa global ≥ 65 % y tasa Dacia ≥ 70 %. Comprobado antes de guardar: los tres meses dan exactamente lo mismo que antes (1.745,00 €, 805,00 € y 5,00 €).
+- Las líneas de financiación y Preference del plan se cargan siempre en el mismo orden (por id): antes dependía del orden físico de las filas.
+
 ## Versión 1.68.3 (04/12/2026)
 
 - WhatsApp de tiempos de entrega: el texto pegado del pedido se contrasta con el bastidor del expediente. Si trae otro bastidor sale un aviso en rojo y, al abrir WhatsApp, se pide confirmación; si coincide sale ✓; si no hay bastidor en el texto o en el expediente, avisa de que no se puede comprobar.

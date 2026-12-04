@@ -49,13 +49,51 @@ function SelectorTasa({ condicion, ambito, umbral, alCambiar }: { condicion: Con
   );
 }
 
+type CondExtra = { tasaIntervencion: CondicionTasa; tasaAmbito: AmbitoTasa; tasaUmbral: number | null };
+type ConCondiciones = { tasaIntervencion: CondicionTasa; tasaAmbito: AmbitoTasa; tasaUmbral: number | null; condicionesExtra: CondExtra[] };
+
+/** La condición principal de tasa y las adicionales: la línea solo se cobra si se cumplen todas (p. ej. global ≥ 65 % Y marca ≥ 70 %). */
+function SelectorTasas({ fila, alCambiar }: { fila: ConCondiciones; alCambiar: (c: Partial<ConCondiciones>) => void }) {
+  const extras = fila.condicionesExtra;
+  const cambiarExtra = (j: number, c: Partial<CondExtra>) => alCambiar({ condicionesExtra: extras.map((x, k) => (k === j ? { ...x, ...c } : x)) });
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+      <SelectorTasa condicion={fila.tasaIntervencion} ambito={fila.tasaAmbito} umbral={fila.tasaUmbral} alCambiar={alCambiar} />
+      {extras.map((x, j) => (
+        <div key={j} style={{ display: "flex", flexDirection: "column", gap: "4px", borderTop: "1px dashed var(--border-light)", paddingTop: "6px" }}>
+          <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)" }}>
+            Y además
+            <button type="button" className="btn btn-secondary" style={{ padding: "0 6px", fontSize: "0.75rem" }} onClick={() => alCambiar({ condicionesExtra: extras.filter((_, k) => k !== j) })} title="Quitar esta condición">
+              ✕
+            </button>
+          </span>
+          <SelectorTasa condicion={x.tasaIntervencion} ambito={x.tasaAmbito} umbral={x.tasaUmbral} alCambiar={(c) => cambiarExtra(j, c)} />
+        </div>
+      ))}
+      {fila.tasaIntervencion !== "indiferente" && extras.length < 5 && (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          style={{ padding: "2px 8px", fontSize: "0.78rem", alignSelf: "flex-start" }}
+          onClick={() => alCambiar({ condicionesExtra: [...extras, { tasaIntervencion: "cumplida", tasaAmbito: "marca", tasaUmbral: null }] })}
+          title="Añade otra condición de tasa que también tiene que cumplirse"
+        >
+          + Y además otra tasa
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Financiación / Reglas del Plan. */
 type FilaFin = { f: Plan["financiacion"][number]; i: number };
 type FilaPref = { r: Plan["preference"][number]; i: number };
 
 const TEXTO_TASA = { indiferente: "Siempre", cumplida: "Solo si cumplida", no_cumplida: "Solo si NO cumplida" } as const;
 const TEXTO_AMBITO = { marca: "de la marca", global: "global", vo: "de usados" } as const;
-const textoTasa = (c: CondicionTasa, a: AmbitoTasa, u: number | null): string => (c === "indiferente" ? TEXTO_TASA[c] : `${TEXTO_TASA[c]} (${TEXTO_AMBITO[a]}${u === null ? "" : `, ${u} %`})`);
+const textoUna = (c: CondicionTasa, a: AmbitoTasa, u: number | null): string => (c === "indiferente" ? TEXTO_TASA[c] : `${TEXTO_TASA[c]} (${TEXTO_AMBITO[a]}${u === null ? "" : `, ${u} %`})`);
+const textoTasa = (c: CondicionTasa, a: AmbitoTasa, u: number | null, extras: CondExtra[] = []): string =>
+  [textoUna(c, a, u), ...extras.filter((x) => x.tasaIntervencion !== "indiferente").map((x) => textoUna(x.tasaIntervencion, x.tasaAmbito, x.tasaUmbral))].join(" y ");
 
 export function TabReglas({ plan, setPlan, cat }: PropsPestana) {
   const nombreMarca = (id: number | null) => (id === null ? "Todas las marcas" : (cat.marcas.find((m) => m.id === id)?.nombre ?? ""));
@@ -95,7 +133,7 @@ export function TabReglas({ plan, setPlan, cat }: PropsPestana) {
       ),
     },
     { clave: "aplicaA", etiqueta: "Se aplica a", valor: ({ f }) => f.aplicaA, ayuda: "A qué coches afecta esta línea: nuevos, usados o los dos", celda: ({ f, i }) => <SelectorVehiculo estilo="financiacion" valor={f.aplicaA} alCambiar={(v) => setFin(i, { aplicaA: v })} /> },
-    { clave: "tasa", etiqueta: "Tasa de intervención", valor: ({ f }) => textoTasa(f.tasaIntervencion, f.tasaAmbito, f.tasaUmbral), ayuda: "Solo se cobra si la tasa está (o no) cumplida; elige qué tasa se mira y con qué se compara", celda: ({ f, i }) => <SelectorTasa condicion={f.tasaIntervencion} ambito={f.tasaAmbito} umbral={f.tasaUmbral} alCambiar={(c) => setFin(i, c)} /> },
+    { clave: "tasa", etiqueta: "Tasa de intervención", valor: ({ f }) => textoTasa(f.tasaIntervencion, f.tasaAmbito, f.tasaUmbral, f.condicionesExtra), ayuda: "Solo se cobra si la tasa está (o no) cumplida; elige qué tasa se mira y con qué se compara. Con «Y además» se piden varias tasas a la vez", celda: ({ f, i }) => <SelectorTasas fila={f} alCambiar={(c) => setFin(i, c)} /> },
     { clave: "destino", etiqueta: "Va a la columna", valor: ({ f }) => destinoTexto(f.concepto, f.tipoFinanciacion === "PREFERENCE" ? "Preference" : "Financiación"), ayuda: "Columna de las tablas de comisiones en la que se anota el importe", celda: ({ f, i }) => <SelectorConcepto valor={f.concepto} defecto={f.tipoFinanciacion === "PREFERENCE" ? "preference" : "financiacion"} sugerencias={sugerencias} alCambiar={(v) => setFin(i, { concepto: v })} /> },
     { clave: "importe", etiqueta: "Importe (€)", valor: ({ f }) => f.importe, celda: ({ f, i }) => <InputCentesimas valor={f.importe} onChange={(v) => setFin(i, { importe: v ?? 0 })} /> },
     {
@@ -150,7 +188,7 @@ export function TabReglas({ plan, setPlan, cat }: PropsPestana) {
       ),
     },
     { clave: "aplicaA", etiqueta: "Se aplica a", valor: ({ r }) => r.aplicaA, ayuda: "A qué coches afecta esta regla: nuevos, usados o los dos", celda: ({ r, i }) => <SelectorVehiculo estilo="financiacion" valor={r.aplicaA} alCambiar={(v) => setPref(i, { aplicaA: v })} /> },
-    { clave: "tasa", etiqueta: "Tasa de intervención", valor: ({ r }) => textoTasa(r.tasaIntervencion, r.tasaAmbito, r.tasaUmbral), celda: ({ r, i }) => <SelectorTasa condicion={r.tasaIntervencion} ambito={r.tasaAmbito} umbral={r.tasaUmbral} alCambiar={(c) => setPref(i, c)} /> },
+    { clave: "tasa", etiqueta: "Tasa de intervención", valor: ({ r }) => textoTasa(r.tasaIntervencion, r.tasaAmbito, r.tasaUmbral, r.condicionesExtra), celda: ({ r, i }) => <SelectorTasas fila={r} alCambiar={(c) => setPref(i, c)} /> },
     { clave: "destino", etiqueta: "Va a la columna", valor: ({ r }) => destinoTexto(r.concepto, "Preference"), celda: ({ r, i }) => <SelectorConcepto valor={r.concepto} defecto="preference" sugerencias={sugerencias} alCambiar={(v) => setPref(i, { concepto: v })} /> },
     { clave: "importe", etiqueta: "Importe (€)", valor: ({ r }) => r.importe, celda: ({ r, i }) => <InputCentesimas valor={r.importe} onChange={(v) => setPref(i, { importe: v ?? 0 })} /> },
     { clave: "activa", etiqueta: "Activa", valor: ({ r }) => (r.activa ? "Sí" : "No"), celda: ({ r, i }) => <input type="checkbox" checked={r.activa} onChange={(e) => setPref(i, { activa: e.target.checked })} style={{ width: "18px", height: "18px", accentColor: "var(--primary)" }} /> },
@@ -186,7 +224,7 @@ export function TabReglas({ plan, setPlan, cat }: PropsPestana) {
             titulo="Añade una línea de incentivo nueva (la verás en la tabla de abajo)"
             onClick={() => {
               const marca = cat.marcas[0];
-              if (marca) setPlan((p) => ({ ...p, financiacion: [...p.financiacion, { idMarca: marca.id, tipoFinanciacion: "CREDITO", aplicaA: "VN", importe: 0, tasaIntervencion: "indiferente", tasaAmbito: "marca", concepto: "", tasaUmbral: null }] }));
+              if (marca) setPlan((p) => ({ ...p, financiacion: [...p.financiacion, { idMarca: marca.id, tipoFinanciacion: "CREDITO", aplicaA: "VN", importe: 0, tasaIntervencion: "indiferente", tasaAmbito: "marca", concepto: "", tasaUmbral: null, condicionesExtra: [] }] }));
             }}
           >
             + Añadir incentivo
@@ -203,7 +241,7 @@ export function TabReglas({ plan, setPlan, cat }: PropsPestana) {
         />
       </Seccion>
 
-      <Seccion titulo="Reglas Preference / BOX3" ayuda="Por cada columna de destino se aplica solo la regla más específica: marca + modelo, después modelo, después marca y por último la general. Se pueden ordenar por cualquier columna." acciones={<BotonMini onClick={() => setPlan((p) => ({ ...p, preference: [...p.preference, { nombre: "", idMarca: null, idModelo: null, tipoFinanciacion: null, aplicaA: "VN", importe: 0, activa: true, tasaIntervencion: "indiferente", tasaAmbito: "marca", concepto: "", tasaUmbral: null }] }))}>+ Nueva regla</BotonMini>}>
+      <Seccion titulo="Reglas Preference / BOX3" ayuda="Por cada columna de destino se aplica solo la regla más específica: marca + modelo, después modelo, después marca y por último la general. Se pueden ordenar por cualquier columna." acciones={<BotonMini onClick={() => setPlan((p) => ({ ...p, preference: [...p.preference, { nombre: "", idMarca: null, idModelo: null, tipoFinanciacion: null, aplicaA: "VN", importe: 0, activa: true, tasaIntervencion: "indiferente", tasaAmbito: "marca", concepto: "", tasaUmbral: null, condicionesExtra: [] }] }))}>+ Nueva regla</BotonMini>}>
         <TablaDatos<FilaPref>
           id="plan-reglas-preference"
           columnas={columnasPref}

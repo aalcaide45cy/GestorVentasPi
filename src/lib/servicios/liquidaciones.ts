@@ -1,4 +1,4 @@
-import { and, between, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Ejecutor } from "@/db";
 import { categoriaTipoVenta } from "./comun";
 import {
@@ -33,6 +33,7 @@ import {
   mesesAfectados,
   seleccionarPlan,
   type CategoriaVenta,
+  type CondicionTasaExtra,
   type ConceptoMesMotor,
   TIPOS_CONCEPTO_MES,
   type TipoConceptoMes,
@@ -58,6 +59,20 @@ const categoria = (v: string | null | undefined): CategoriaVenta | null => (CATE
  * Categoría con la que cuenta un tipo de pago. Si el nombre dice claramente Preference o Renting pero la categoría guardada es otra
  * (un tipo creado por una importación o a mano con la categoría mal), manda el nombre: así un «Preference» nunca cobra como crédito.
  */
+/** Condiciones de tasa adicionales guardadas (jsonb), saneadas para el motor. */
+function condicionesExtraDe(v: unknown): CondicionTasaExtra[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((x: unknown) => {
+    if (!x || typeof x !== "object") return [];
+    const o = x as Record<string, unknown>;
+    const c = o.tasaIntervencion === "cumplida" || o.tasaIntervencion === "no_cumplida" ? o.tasaIntervencion : null;
+    if (!c) return [];
+    const a = o.tasaAmbito === "global" || o.tasaAmbito === "vo" ? o.tasaAmbito : "marca";
+    const u = typeof o.tasaUmbral === "number" && Number.isInteger(o.tasaUmbral) ? o.tasaUmbral : null;
+    return [{ tasaIntervencion: c, tasaAmbito: a, tasaUmbral: u }];
+  });
+}
+
 export function categoriaEfectiva(guardada: string | null | undefined, nombre: string | null | undefined): CategoriaVenta | null {
   const g = categoria(guardada);
   if (!nombre) return g;
@@ -77,8 +92,9 @@ export async function cargarPlan(ej: Ejecutor, idPlan: number): Promise<PlanMoto
     ej.select().from(commissionModelPoints).where(eq(commissionModelPoints.idPlan, idPlan)),
     ej.select().from(commissionUsedRates).where(eq(commissionUsedRates.idPlan, idPlan)),
     ej.select().from(commissionVoPatterns).where(eq(commissionVoPatterns.idPlan, idPlan)),
-    ej.select().from(commissionFinanceRates).where(eq(commissionFinanceRates.idPlan, idPlan)),
-    ej.select().from(commissionPreferenceRules).where(eq(commissionPreferenceRules.idPlan, idPlan)),
+    // Orden fijo (por id): el orden en que se aplican las líneas no debe depender de cómo guarde las filas la base de datos
+    ej.select().from(commissionFinanceRates).where(eq(commissionFinanceRates.idPlan, idPlan)).orderBy(asc(commissionFinanceRates.idFinanceRate)),
+    ej.select().from(commissionPreferenceRules).where(eq(commissionPreferenceRules.idPlan, idPlan)).orderBy(asc(commissionPreferenceRules.idPrefRule)),
     ej.select().from(commissionRules).where(eq(commissionRules.idPlan, idPlan)),
     ej.select().from(commissionBonusRules).where(eq(commissionBonusRules.idPlan, idPlan)),
     ej.select().from(commissionBrandInterventionRates).where(eq(commissionBrandInterventionRates.idPlan, idPlan)),
@@ -129,9 +145,9 @@ export async function cargarPlan(ej: Ejecutor, idPlan: number): Promise<PlanMoto
     patronesVO: patrones.map((x) => ({ nombre: x.nombre, aplicaAVn: x.aplicaAVn, rotativo: x.rotativo, activo: x.activo, tiers: x.tiers })),
     financiacionPorMarcaTipo: fin.flatMap((f) => {
       const tipo = categoria(f.tipoFinanciacion);
-      return tipo ? [{ idMarca: f.idMarca, tipo, aplicaA: aplicaDe(f.aplicaA), importe: f.importe, tasaIntervencion: condicionTasa(f.tasaIntervencion), tasaAmbito: ambitoTasa(f.tasaAmbito), concepto: f.concepto, tasaUmbral: f.tasaUmbral }] : [];
+      return tipo ? [{ idMarca: f.idMarca, tipo, aplicaA: aplicaDe(f.aplicaA), importe: f.importe, tasaIntervencion: condicionTasa(f.tasaIntervencion), tasaAmbito: ambitoTasa(f.tasaAmbito), concepto: f.concepto, tasaUmbral: f.tasaUmbral, condicionesExtra: condicionesExtraDe(f.condicionesExtra) }] : [];
     }),
-    reglasPreference: pref.map((r) => ({ id: r.idPrefRule, nombre: r.nombre ?? undefined, idMarca: r.idMarca, idModelo: r.idModelo, tipo: categoria(r.tipoFinanciacion), aplicaA: aplicaDe(r.aplicaA), importe: r.importe, activa: r.activa, tasaIntervencion: condicionTasa(r.tasaIntervencion), tasaAmbito: ambitoTasa(r.tasaAmbito), concepto: r.concepto, tasaUmbral: r.tasaUmbral })),
+    reglasPreference: pref.map((r) => ({ id: r.idPrefRule, nombre: r.nombre ?? undefined, idMarca: r.idMarca, idModelo: r.idModelo, tipo: categoria(r.tipoFinanciacion), aplicaA: aplicaDe(r.aplicaA), importe: r.importe, activa: r.activa, tasaIntervencion: condicionTasa(r.tasaIntervencion), tasaAmbito: ambitoTasa(r.tasaAmbito), concepto: r.concepto, tasaUmbral: r.tasaUmbral, condicionesExtra: condicionesExtraDe(r.condicionesExtra) })),
     reglasYBonus: [...reglas.map((r) => mapearRegla(r, r.idRule)), ...bonus.map((r) => mapearRegla(r, r.idBonusRule + DESPLAZAMIENTO_BONUS))],
     tasaIntervencionPorMarca: tasas.map((t) => ({ idMarca: t.idMarca, tipoTasa: t.tipoTasa === "unidades" ? "unidades" : "porcentaje", objetivo: t.objetivo })),
     nombresMarca: Object.fromEntries(nMarcas.map((m) => [m.id, m.nombre])),

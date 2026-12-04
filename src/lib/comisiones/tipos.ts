@@ -136,6 +136,15 @@ export interface FinanciacionMotor {
   concepto?: string;
   /** Si tiene valor, la condición de la tasa compara la tasa real (%) con este valor en vez de con el objetivo del plan. */
   tasaUmbral?: number | null;
+  /** Condiciones de tasa adicionales: la línea solo se cobra si se cumplen TODAS (la principal y estas). */
+  condicionesExtra?: CondicionTasaExtra[];
+}
+
+/** Una condición de tasa más (para pedir, por ejemplo, tasa global ≥ 65 % Y tasa de la marca ≥ 70 %). */
+export interface CondicionTasaExtra {
+  tasaIntervencion: CondicionTasa;
+  tasaAmbito: AmbitoTasa;
+  tasaUmbral: number | null;
 }
 
 /** Condición sobre la tasa de intervención financiera. */
@@ -157,6 +166,7 @@ export interface ReglaPreferenceMotor {
   tasaAmbito?: AmbitoTasa;
   concepto?: string;
   tasaUmbral?: number | null;
+  condicionesExtra?: CondicionTasaExtra[];
 }
 
 export interface ReglaBonusMotor {

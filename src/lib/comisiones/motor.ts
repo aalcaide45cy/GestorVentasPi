@@ -1,4 +1,5 @@
 import type {
+  CondicionTasaExtra,
   ConceptoMesMotor,
   AmbitoTasa,
   ApuntePuntos,
@@ -656,14 +657,17 @@ function financiacionYPreference(plan: PlanMotor, e: ExpedienteMotor, mes: Mes, 
   const conceptoFin: ConceptoId = cat === "PREFERENCE" ? "preference" : "financiacion";
   const destinoDe = (r: { concepto?: string }, defecto: ConceptoId): ConceptoId => (r.concepto && r.concepto.replace(/^extra:/, "").trim() !== "" ? idConceptoDestino(r.concepto) : defecto);
   // Una línea puede cobrarse solo si la tasa de intervención está (o no) cumplida; con «tasaUmbral» se compara la tasa real con ese %
-  const cumpleTasa = (r: { tasaIntervencion?: CondicionTasa; tasaAmbito?: AmbitoTasa; tasaUmbral?: number | null }): boolean => {
+  const cumpleUna = (r: { tasaIntervencion?: CondicionTasa; tasaAmbito?: AmbitoTasa; tasaUmbral?: number | null }): boolean => {
     const c = r.tasaIntervencion ?? "indiferente";
     if (c === "indiferente") return true;
     const t = ratioDe(r.tasaAmbito ?? "marca", e.idMarca);
     const cumplida = r.tasaUmbral === null || r.tasaUmbral === undefined ? t.cumplida : t.denominador === 0 || t.numerador * 100 >= r.tasaUmbral * t.denominador;
     return cumplida === (c === "cumplida");
   };
-  const condicionada = (r: { tasaIntervencion?: CondicionTasa }) => ((r.tasaIntervencion ?? "indiferente") === "indiferente" ? 1 : 0);
+  // La condición principal y todas las adicionales tienen que cumplirse a la vez
+  const cumpleTasa = (r: { tasaIntervencion?: CondicionTasa; tasaAmbito?: AmbitoTasa; tasaUmbral?: number | null; condicionesExtra?: CondicionTasaExtra[] }): boolean => cumpleUna(r) && (r.condicionesExtra ?? []).every(cumpleUna);
+  const condicionada = (r: { tasaIntervencion?: CondicionTasa; condicionesExtra?: CondicionTasaExtra[] }) =>
+    (r.tasaIntervencion ?? "indiferente") === "indiferente" && (r.condicionesExtra ?? []).every((x) => x.tasaIntervencion === "indiferente") ? 1 : 0;
   const porDestino = <T extends { concepto?: string }>(lineas: T[], defecto: ConceptoId): Map<ConceptoId, T[]> => {
     const grupos = new Map<ConceptoId, T[]>();
     for (const l of lineas) {

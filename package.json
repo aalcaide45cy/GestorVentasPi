@@ -1,6 +1,6 @@
 {
   "name": "gestor-ventas-pi",
-  "version": "1.68.3",
+  "version": "1.69.0",
   "private": true,
   "scripts": {
     "predev": "tsx src/db/migrar.ts",

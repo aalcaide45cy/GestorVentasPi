@@ -299,3 +299,43 @@ describe("tasa de intervención financiera: global, por marca y de usados", () =
     expect(importeDe(calcularMes(plan({ reglasYBonus: [bonus] }), V, "2026-06", [coche(3, { bonusManuales: ["otra"] })]), "regla")).toBe(0);
   });
 });
+
+describe("varias condiciones de tasa en la misma línea (Plus Dacia: global ≥ 65 % y Dacia ≥ 70 %)", () => {
+  const plus = {
+    idMarca: 1,
+    tipo: "CREDITO" as const,
+    aplicaA: "VN",
+    importe: 5000,
+    tasaIntervencion: "cumplida" as const,
+    tasaAmbito: "global" as const,
+    tasaUmbral: 65,
+    condicionesExtra: [{ tasaIntervencion: "cumplida" as const, tasaAmbito: "marca" as const, tasaUmbral: 70 }],
+  };
+  const p = plan({ financiacionPorMarcaTipo: [plus], tasaIntervencionPorMarca: [{ idMarca: 1, tipoTasa: "porcentaje", objetivo: 65 }, { idMarca: 2, tipoTasa: "porcentaje", objetivo: 65 }] });
+  const dacia = (id: number, fin: boolean) => coche(id, fin ? { categoriaVenta: "CREDITO", fechaRci: "2026-06-10" } : {});
+  const renault = (id: number, fin: boolean) => coche(id, { idMarca: 2, ...(fin ? { categoriaVenta: "CREDITO" as const, fechaRci: "2026-06-10" } : {}) });
+
+  it("cobra si se cumplen las dos", () => {
+    // Dacia 3/4 = 75 %, global 5/6 = 83 %
+    const r = calcularMes(p, V, "2026-06", [dacia(1, true), dacia(2, true), dacia(3, true), dacia(4, false), renault(5, true), renault(6, true)]);
+    expect(importeDe(r, "financiacion")).toBe(3 * 5000);
+  });
+
+  it("no cobra si falla la de la marca aunque la global se cumpla", () => {
+    // Dacia 2/3 = 66,7 % (< 70), global 4/5 = 80 %
+    const r = calcularMes(p, V, "2026-06", [dacia(1, true), dacia(2, true), dacia(3, false), renault(4, true), renault(5, true)]);
+    expect(importeDe(r, "financiacion")).toBe(0);
+  });
+
+  it("no cobra si falla la global aunque la de la marca se cumpla", () => {
+    // Dacia 3/4 = 75 %, global 3/8 = 37,5 %
+    const r = calcularMes(p, V, "2026-06", [dacia(1, true), dacia(2, true), dacia(3, true), dacia(4, false), renault(5, false), renault(6, false), renault(7, false), renault(8, false)]);
+    expect(importeDe(r, "financiacion")).toBe(0);
+  });
+
+  it("sin condiciones extra se comporta como antes", () => {
+    const sinExtra = plan({ financiacionPorMarcaTipo: [{ ...plus, condicionesExtra: [] }] });
+    const r = calcularMes(sinExtra, V, "2026-06", [dacia(1, true), dacia(2, true), dacia(3, false), renault(4, true), renault(5, true)]);
+    expect(importeDe(r, "financiacion")).toBe(2 * 5000);
+  });
+});

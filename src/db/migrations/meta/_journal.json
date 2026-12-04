@@ -666,6 +666,13 @@
       "when": 1795971389127,
       "tag": "0094_conceptos_mes",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1795971390127,
+      "tag": "0095_condiciones_tasa_extra",
+      "breakpoints": true
     }
   ]
 }
