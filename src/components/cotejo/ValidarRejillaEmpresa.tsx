@@ -1,0 +1,433 @@
+"use client";
+
+import { useRef, useState, type CSSProperties } from "react";
+import Modal from "@/components/Modal";
+import { useToast } from "@/components/Toast";
+import { llamar, textoError } from "@/components/comisiones/api";
+import { InputCentesimas } from "@/components/comisiones/campos";
+import { useCarga } from "@/components/comisiones/useCarga";
+import { euros, nombreMes } from "@/lib/formato";
+import { CONCEPTOS_EMPRESA, type Bloque, type LecturaEmpresa, type LineaCruce } from "@/lib/rejilla/formato-empresa";
+import type { DetalleRejillaEmpresa, ResumenRejillaEmpresa } from "@/lib/servicios/rejilla-empresa";
+
+const ESTADO_REJILLA: Record<ResumenRejillaEmpresa["estado"], { texto: string; color: string }> = {
+  pendiente: { texto: "⏳ Por validar", color: "var(--warning)" },
+  aparcada: { texto: "⏸ Aparcada", color: "var(--primary)" },
+  validada: { texto: "✅ Validada", color: "var(--success)" },
+  sin_plan: { texto: "⚠️ Sin plan ese mes", color: "var(--danger)" },
+};
+
+const ICONO: Record<LineaCruce["estado"], string> = { ok: "✅", distinto: "⚠️", falta_en_hoja: "❌", falta_en_app: "❓" };
+const TEXTO_ESTADO: Record<LineaCruce["estado"], string> = { ok: "Cuadra", distinto: "No coincide", falta_en_hoja: "Falta en la hoja: te faltaría cobrarlo", falta_en_app: "Está en la hoja pero no cuenta en la app" };
+
+const BLOQUES: { id: Bloque; titulo: string; ayuda: string }[] = [
+  { id: "coches", titulo: "1 · Coches", ayuda: "Lo más importante: que estén todos los que cuentan este mes y con la financiación bien." },
+  { id: "importes", titulo: "2 · Importes por concepto", ayuda: "Unidades y euros de la hoja frente a lo que calcula la app." },
+  { id: "adicionales", titulo: "3 · Adicionales", ayuda: "Venta de servicios, acciones y calidad, regularización y otros ajustes." },
+  { id: "realizacion", titulo: "Realización (informativo)", ayuda: "Coches, financiadas, tasa y escalón que pone la hoja." },
+];
+
+/** Lista de rejillas escaneadas del formato nuevo, con su estado, y botón para subir una. */
+export default function ValidarRejillaEmpresa({ vendedores, idUsuarioActual, esAdministrador }: { vendedores: { id: number; nombre: string }[]; idUsuarioActual: number; esAdministrador: boolean }) {
+  const { mostrar } = useToast();
+  const [usuario, setUsuario] = useState(idUsuarioActual);
+  const { datos: lista, recargar } = useCarga<ResumenRejillaEmpresa[]>(`/api/comisiones/rejilla-empresa?usuario=${usuario}`, []);
+  const [abierta, setAbierta] = useState<number | null>(null);
+  const [leyendo, setLeyendo] = useState(false);
+  const [mesManual, setMesManual] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+
+  const subir = async (f: File) => {
+    setLeyendo(true);
+    try {
+      const q = new URLSearchParams({ usuario: String(usuario), nombre: f.name, ...(mesManual ? { mes: mesManual } : {}) });
+      const r = await fetch(`/api/comisiones/rejilla-empresa?${q}`, { method: "POST", headers: { "Content-Type": f.type || "application/pdf" }, body: f, credentials: "same-origin" });
+      const j = (await r.json().catch(() => ({}))) as { data?: { id: number; mes: string }; message?: string };
+      if (!r.ok || !j.data) throw new Error(j.message ?? `Error ${r.status}`);
+      mostrar(`Rejilla de ${nombreMes(j.data.mes)} leída`, "exito");
+      recargar();
+      setAbierta(j.data.id);
+    } catch (e) {
+      mostrar(textoError(e), "error");
+    } finally {
+      setLeyendo(false);
+      if (input.current) input.current.value = "";
+    }
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+        {esAdministrador && vendedores.length > 1 && (
+          <select className="form-input" value={usuario} onChange={(e) => setUsuario(Number(e.target.value))} style={{ width: "auto" }} aria-label="Vendedor">
+            {vendedores.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.nombre}
+              </option>
+            ))}
+          </select>
+        )}
+        <input ref={input} type="file" accept="application/pdf,image/*" style={{ display: "none" }} onChange={(e) => e.target.files?.[0] && void subir(e.target.files[0])} />
+        <button type="button" className="btn btn-primary" onClick={() => input.current?.click()} disabled={leyendo}>
+          {leyendo ? "⏳ Leyendo la rejilla…" : "📤 Subir rejilla escaneada"}
+        </button>
+        <label style={{ display: "inline-flex", gap: "6px", alignItems: "center", fontSize: "0.85rem", color: "var(--text-secondary)" }} title="Solo hace falta si la app no consigue leer el mes en la hoja">
+          Mes (si no se lee en la hoja)
+          <input type="month" className="form-input" value={mesManual} onChange={(e) => setMesManual(e.target.value)} style={{ width: "auto" }} />
+        </label>
+      </div>
+      <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-secondary)" }}>
+        Para la liquidación del formato nuevo (desde octubre de 2026). Sube el PDF escaneado tal como te lo dan: la app lo lee, lo cruza con tu liquidación y te enseña la hoja al lado para ir validando línea a línea.
+      </p>
+      {lista.length === 0 ? (
+        <p style={{ color: "var(--text-muted)" }}>Todavía no has subido ninguna rejilla del formato nuevo.</p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          {lista.map((r) => (
+            <div key={r.id} style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap", padding: "8px 12px", border: "1px solid var(--border-light)", borderRadius: "var(--radius-sm)" }}>
+              <b style={{ minWidth: "140px" }}>{nombreMes(r.mes)}</b>
+              <span style={{ color: ESTADO_REJILLA[r.estado].color, fontWeight: 700, minWidth: "130px" }}>{ESTADO_REJILLA[r.estado].texto}</span>
+              <span style={{ fontSize: "0.88rem" }}>
+                Hoja <b>{r.totalHoja === null ? "sin leer" : euros(r.totalHoja)}</b> · App <b>{r.totalApp === null ? "—" : euros(r.totalApp)}</b>
+              </span>
+              <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)", flex: 1 }}>
+                {r.problemas === 0 ? "Todo cuadra" : `${r.problemas} línea${r.problemas === 1 ? "" : "s"} que no cuadra${r.problemas === 1 ? "" : "n"}`}
+                {r.pendientes > 0 ? ` · ${r.pendientes} sin decidir` : ""}
+                {r.aparcadas > 0 ? ` · ${r.aparcadas} aparcada${r.aparcadas === 1 ? "" : "s"}` : ""}
+              </span>
+              <button type="button" className="btn btn-primary" onClick={() => setAbierta(r.id)}>
+                Validar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {abierta !== null && (
+        <ModalValidar
+          id={abierta}
+          usuario={usuario}
+          alCerrar={() => {
+            setAbierta(null);
+            recargar();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** La ventana de validación: la hoja escaneada a la izquierda y el cruce, bloque a bloque, a la derecha. */
+function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; alCerrar: () => void }) {
+  const { mostrar, confirmar } = useToast();
+  const base = `/api/comisiones/rejilla-empresa?usuario=${usuario}&id=${id}`;
+  const { datos: d, recargar } = useCarga<DetalleRejillaEmpresa | null>(base, null);
+  const [pagina, setPagina] = useState(1);
+  const [zoom, setZoom] = useState(100);
+  const [soloProblemas, setSoloProblemas] = useState(false);
+  const [corrigiendo, setCorrigiendo] = useState(false);
+  const [nota, setNota] = useState<{ clave: string; texto: string } | null>(null);
+
+  const validar = async (clave: string, decision: "correcto" | "aparcado" | null, textoNota = "") => {
+    try {
+      await llamar(`${base}&accion=validar`, { method: "PUT", cuerpo: { clave, decision, nota: textoNota } });
+      setNota(null);
+      recargar();
+    } catch (e) {
+      mostrar(textoError(e), "error");
+    }
+  };
+
+  const pasarAdicionales = async () => {
+    try {
+      const r = await llamar<{ creados: number }>(`${base}&accion=adicionales`, { method: "PUT", cuerpo: {} });
+      mostrar(r.data.creados ? `${r.data.creados} concepto(s) añadidos a los conceptos del mes` : "Ya estaban en los conceptos del mes", "exito");
+      recargar();
+    } catch (e) {
+      mostrar(textoError(e), "error");
+    }
+  };
+
+  const borrar = async () => {
+    if (!d) return;
+    const si = await confirmar({ peligro: true, texto: `¿Borrar la rejilla escaneada de ${nombreMes(d.mes)} y su validación? No toca tu liquidación.` });
+    if (!si) return;
+    try {
+      await llamar(base, { method: "DELETE" });
+      alCerrar();
+    } catch (e) {
+      mostrar(textoError(e), "error");
+    }
+  };
+
+  const tieneAdicionales = !!d && (d.lectura.conceptos.some((c) => c.clave === "servicios" && c.importe) || d.lectura.acciones.some((a) => /calidad/i.test(a.concepto) && a.importe));
+  const caja: CSSProperties = { border: "1px solid var(--border-light)", borderRadius: "var(--radius-sm)" };
+
+  return (
+    <Modal
+      titulo={d ? `🧾 Validar rejilla · ${nombreMes(d.mes)}` : "🧾 Validar rejilla"}
+      ancho="min(calc(98 * var(--uvw)), 1600px)"
+      pie={
+        <>
+          <button type="button" className="btn btn-secondary" onClick={() => void borrar()} style={{ marginRight: "auto" }}>
+            🗑️ Borrar rejilla
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => setCorrigiendo((v) => !v)}>
+            {corrigiendo ? "Volver al cruce" : "✏️ Corregir lo leído"}
+          </button>
+          <button type="button" className="btn btn-primary" onClick={alCerrar}>
+            Cerrar
+          </button>
+        </>
+      }
+    >
+      {!d ? (
+        <p>Cargando…</p>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "14px", minHeight: 0 }}>
+          {/* Hoja escaneada */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 }}>
+            <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+              {Array.from({ length: d.paginas }, (_, i) => (
+                <button key={i} type="button" className={pagina === i + 1 ? "btn btn-primary" : "btn btn-secondary"} style={{ padding: "2px 10px" }} onClick={() => setPagina(i + 1)}>
+                  Cara {i + 1}
+                </button>
+              ))}
+              <span style={{ marginLeft: "auto", display: "inline-flex", gap: "4px", alignItems: "center" }}>
+                <button type="button" className="btn btn-secondary" style={{ padding: "2px 10px" }} onClick={() => setZoom((z) => Math.max(50, z - 25))} title="Alejar">
+                  −
+                </button>
+                <span style={{ fontSize: "0.82rem", minWidth: "44px", textAlign: "center" }}>{zoom} %</span>
+                <button type="button" className="btn btn-secondary" style={{ padding: "2px 10px" }} onClick={() => setZoom((z) => Math.min(300, z + 25))} title="Acercar">
+                  +
+                </button>
+              </span>
+            </div>
+            <div style={{ ...caja, overflow: "auto", maxHeight: "calc(70 * var(--uvh))", background: "#fff" }}>
+              {d.paginas > 0 ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={`/api/comisiones/rejilla-empresa/pagina?usuario=${usuario}&id=${id}&n=${pagina}`} alt={`Cara ${pagina} de la rejilla escaneada`} style={{ width: `${zoom}%`, display: "block" }} />
+              ) : (
+                <p style={{ padding: "12px" }}>No hay imagen de la hoja.</p>
+              )}
+            </div>
+          </div>
+
+          {/* Cruce */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0, maxHeight: "calc(74 * var(--uvh))", overflowY: "auto", paddingRight: "4px" }}>
+            {corrigiendo ? (
+              <CorregirLectura
+                lectura={d.lectura}
+                alGuardar={async (l) => {
+                  try {
+                    await llamar(`${base}&accion=corregir`, { method: "PUT", cuerpo: l });
+                    mostrar("Lectura corregida", "exito");
+                    setCorrigiendo(false);
+                    recargar();
+                  } catch (e) {
+                    mostrar(textoError(e), "error");
+                  }
+                }}
+              />
+            ) : (
+              <>
+                <div style={{ ...caja, padding: "10px 12px", display: "flex", gap: "14px", flexWrap: "wrap", alignItems: "center" }}>
+                  <span style={{ color: ESTADO_REJILLA[d.estado].color, fontWeight: 800 }}>{ESTADO_REJILLA[d.estado].texto}</span>
+                  <span>
+                    Hoja <b>{d.totalHoja === null ? "sin leer" : euros(d.totalHoja)}</b> · App <b>{d.totalApp === null ? "—" : euros(d.totalApp)}</b>
+                  </span>
+                  <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+                    {d.problemas === 0 ? "Todo cuadra" : `${d.pendientes} sin decidir · ${d.aparcadas} aparcada(s)`}
+                  </span>
+                  <label style={{ marginLeft: "auto", display: "inline-flex", gap: "6px", alignItems: "center", fontSize: "0.85rem", cursor: "pointer" }}>
+                    <input type="checkbox" checked={soloProblemas} onChange={(e) => setSoloProblemas(e.target.checked)} />
+                    Solo lo que no cuadra
+                  </label>
+                </div>
+                {d.estado === "sin_plan" && <p style={{ color: "var(--danger)" }}>No hay plan de comisiones para {nombreMes(d.mes)}: no se puede cruzar.</p>}
+                {BLOQUES.map((b) => {
+                  const lineas = d.lineas.filter((l) => l.bloque === b.id && (!soloProblemas || l.estado !== "ok"));
+                  const total = d.lineas.filter((l) => l.bloque === b.id);
+                  const malas = total.filter((l) => l.estado !== "ok").length;
+                  return (
+                    <details key={b.id} open={b.id !== "realizacion" || malas > 0} style={{ ...caja, padding: "8px 10px" }}>
+                      <summary style={{ cursor: "pointer", fontWeight: 700 }}>
+                        {b.titulo}{" "}
+                        <span style={{ fontWeight: 600, fontSize: "0.85rem", color: malas ? "var(--warning)" : "var(--success)" }}>
+                          {malas ? `· ${malas} no cuadra${malas === 1 ? "" : "n"}` : `· todo cuadra (${total.length})`}
+                        </span>
+                      </summary>
+                      <p style={{ margin: "4px 0 6px", fontSize: "0.8rem", color: "var(--text-secondary)" }}>{b.ayuda}</p>
+                      {b.id === "adicionales" && tieneAdicionales && (
+                        <button type="button" className="btn btn-secondary" style={{ padding: "2px 10px", fontSize: "0.82rem", marginBottom: "6px" }} onClick={() => void pasarAdicionales()} title="Crea en la app los conceptos del mes de venta de servicios y calidad con los importes de la hoja">
+                          ➕ Pasar servicios y calidad a los conceptos del mes
+                        </button>
+                      )}
+                      <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                        {lineas.length === 0 && <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>Nada que enseñar.</span>}
+                        {lineas.map((l) => (
+                          <FilaCruce key={l.clave} l={l} v={d.validaciones[l.clave]} nota={nota?.clave === l.clave ? nota.texto : null} setNota={(t) => setNota(t === null ? null : { clave: l.clave, texto: t })} validar={validar} />
+                        ))}
+                      </div>
+                    </details>
+                  );
+                })}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function FilaCruce({
+  l,
+  v,
+  nota,
+  setNota,
+  validar,
+}: {
+  l: LineaCruce;
+  v: DetalleRejillaEmpresa["validaciones"][string] | undefined;
+  nota: string | null;
+  setNota: (t: string | null) => void;
+  validar: (clave: string, decision: "correcto" | "aparcado" | null, nota?: string) => Promise<void>;
+}) {
+  const mala = l.estado !== "ok";
+  const color = !mala ? "var(--success)" : v?.decision === "correcto" ? "var(--success)" : v?.decision === "aparcado" ? "var(--primary)" : l.estado === "falta_en_hoja" ? "var(--danger)" : "var(--warning)";
+  const boton: CSSProperties = { padding: "1px 8px", fontSize: "0.78rem" };
+  return (
+    <div style={{ borderLeft: `4px solid ${color}`, padding: "5px 8px", background: mala && !v ? "var(--bg-card)" : undefined, borderRadius: "var(--radius-sm)", fontSize: "0.86rem" }}>
+      <div style={{ display: "flex", gap: "8px", alignItems: "baseline", flexWrap: "wrap" }}>
+        <span title={TEXTO_ESTADO[l.estado]}>{ICONO[l.estado]}</span>
+        <b style={{ flex: "1 1 180px", minWidth: 0 }}>{l.titulo}</b>
+        {l.diferencia !== undefined && l.diferencia !== 0 && <span style={{ color: "var(--danger)", fontWeight: 700 }}>{l.diferencia > 0 ? "+" : ""}{euros(l.diferencia)}</span>}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "0 8px", marginTop: "2px", color: "var(--text-secondary)" }}>
+        <span>Hoja:</span>
+        <span style={{ color: "var(--text-primary)" }}>{l.hoja}</span>
+        <span>App:</span>
+        <span style={{ color: "var(--text-primary)" }}>{l.app}</span>
+      </div>
+      {mala && <div style={{ fontSize: "0.78rem", color, fontWeight: 600, marginTop: "2px" }}>{l.detalle ?? TEXTO_ESTADO[l.estado]}</div>}
+      {mala && (
+        <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap", marginTop: "4px" }}>
+          {v ? (
+            <>
+              <span style={{ fontWeight: 700, color }}>{v.decision === "correcto" ? "✓ Dado por bueno" : "⏸ Aparcado"}</span>
+              {v.nota && <span style={{ fontStyle: "italic" }}>«{v.nota}»</span>}
+              <button type="button" className="btn btn-secondary" style={boton} onClick={() => void validar(l.clave, null)}>
+                Deshacer
+              </button>
+            </>
+          ) : nota !== null ? (
+            <>
+              <input className="form-input" autoFocus value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Qué falta o qué hay que reclamar…" style={{ flex: "1 1 200px", padding: "2px 8px" }} />
+              <button type="button" className="btn btn-primary" style={boton} onClick={() => void validar(l.clave, "aparcado", nota)}>
+                Aparcar
+              </button>
+              <button type="button" className="btn btn-secondary" style={boton} onClick={() => setNota(null)}>
+                Cancelar
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn btn-secondary" style={boton} onClick={() => void validar(l.clave, "correcto")} title="La diferencia está justificada: la doy por buena">
+                ✓ Correcto
+              </button>
+              <button type="button" className="btn btn-secondary" style={boton} onClick={() => setNota("")} title="Lo dejo pendiente con una nota para revisarlo o reclamarlo">
+                ⏸ Aparcar con nota
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Corrige lo que el OCR haya leído mal: matrículas, financiado, unidades e importes de cada concepto y el total. */
+function CorregirLectura({ lectura, alGuardar }: { lectura: LecturaEmpresa; alGuardar: (l: LecturaEmpresa) => Promise<void> }) {
+  const [l, setL] = useState<LecturaEmpresa>(lectura);
+  const setCoche = (i: number, c: Partial<LecturaEmpresa["coches"][number]>) => setL((x) => ({ ...x, coches: x.coches.map((y, j) => (j === i ? { ...y, ...c } : y)) }));
+  const setConcepto = (clave: string, c: Partial<LecturaEmpresa["conceptos"][number]>) => setL((x) => ({ ...x, conceptos: x.conceptos.map((y) => (y.clave === clave ? { ...y, ...c } : y)) }));
+  const celda: CSSProperties = { padding: "3px 6px", borderBottom: "1px solid var(--border-light)" };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+      <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-secondary)" }}>Corrige lo que no se haya leído bien mirando la hoja de la izquierda. Lo leído por OCR se guarda aparte.</p>
+      <div>
+        <h5 style={{ margin: "0 0 6px" }}>Coches que computan ({l.coches.length})</h5>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+          <thead>
+            <tr>
+              <th style={celda}>Matrícula</th>
+              <th style={celda}>Vehículo</th>
+              <th style={celda}>Financiado MFS</th>
+              <th style={celda} />
+            </tr>
+          </thead>
+          <tbody>
+            {l.coches.map((c, i) => (
+              <tr key={i}>
+                <td style={celda}>
+                  <input className="form-input" value={c.matricula} onChange={(e) => setCoche(i, { matricula: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} style={{ width: "110px", padding: "2px 6px" }} aria-label="Matrícula" />
+                </td>
+                <td style={celda}>{c.marcaModelo}</td>
+                <td style={celda}>
+                  <select className="form-input" value={c.financiado === null ? "" : c.financiado ? "si" : "no"} onChange={(e) => setCoche(i, { financiado: e.target.value === "" ? null : e.target.value === "si" })} style={{ width: "auto", padding: "2px 6px" }} aria-label="Financiado">
+                    <option value="">Sin leer</option>
+                    <option value="si">SI</option>
+                    <option value="no">NO</option>
+                  </select>
+                </td>
+                <td style={celda}>
+                  <button type="button" className="btn btn-secondary" style={{ padding: "0 6px" }} onClick={() => setL((x) => ({ ...x, coches: x.coches.filter((_, j) => j !== i) }))} title="Quitar (no está en la hoja)">
+                    ✕
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <button type="button" className="btn btn-secondary" style={{ marginTop: "6px", padding: "2px 10px" }} onClick={() => setL((x) => ({ ...x, coches: [...x.coches, { matricula: "", clase: "VN", marcaModelo: "(añadida a mano)", fecha: null, cliente: "", financiado: null }] }))}>
+          + Añadir coche que no se ha leído
+        </button>
+      </div>
+      <div>
+        <h5 style={{ margin: "0 0 6px" }}>Conceptos</h5>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+          <tbody>
+            {CONCEPTOS_EMPRESA.map((def) => {
+              const c = l.conceptos.find((x) => x.clave === def.clave);
+              return (
+                <tr key={def.clave}>
+                  <td style={celda}>{def.etiqueta}</td>
+                  <td style={celda}>
+                    {def.porUnidad && (
+                      <input className="form-input" type="number" min={0} value={c?.unidades ?? ""} onChange={(e) => setConcepto(def.clave, { unidades: e.target.value === "" ? null : Number(e.target.value) })} style={{ width: "70px", padding: "2px 6px" }} aria-label="Unidades" />
+                    )}
+                  </td>
+                  <td style={celda}>
+                    <InputCentesimas valor={c?.importe ?? null} vacioEsNulo onChange={(v) => setConcepto(def.clave, { importe: v })} sufijo="€" />
+                  </td>
+                </tr>
+              );
+            })}
+            <tr>
+              <td style={{ ...celda, fontWeight: 700 }}>TOTAL A PERCIBIR</td>
+              <td style={celda} />
+              <td style={celda}>
+                <InputCentesimas valor={l.total} vacioEsNulo onChange={(v) => setL((x) => ({ ...x, total: v }))} sufijo="€" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <button type="button" className="btn btn-primary" onClick={() => void alGuardar({ ...l, coches: l.coches.filter((c) => c.matricula.trim()) })}>
+          💾 Guardar correcciones
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1781,3 +1781,44 @@ export const correoRespuestas = pgTable(
   },
   (t) => [uniqueIndex("correo_respuestas_msg_uq").on(t.messageId), index("correo_respuestas_potencial_idx").on(t.idPotencial)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Rejilla de la empresa en el formato nuevo (desde oct 2026), escaneada */
+/* ------------------------------------------------------------------ */
+
+/** Rejilla escaneada del formato nuevo: lo leído por OCR (corregible), el escaneo original y la validación de cada línea. */
+export const rejillasEmpresa = pgTable(
+  "rejillas_empresa",
+  {
+    id: serial("id").primaryKey(),
+    idUsuario: integer("id_usuario")
+      .notNull()
+      .references(() => usuarios.idUsuario, { onDelete: "cascade" }),
+    mes: varchar("mes", { length: 7 }).notNull(),
+    nombreArchivo: text("nombre_archivo").notNull().default(""),
+    archivo: bytea("archivo").notNull(),
+    /** Lo leído por OCR tal cual (LecturaEmpresa). */
+    lecturaOcr: jsonb("lectura_ocr").notNull(),
+    /** Lo leído con las correcciones hechas a mano (LecturaEmpresa). */
+    lectura: jsonb("lectura").notNull(),
+    /** Decisión por línea del cruce: { [clave]: { decision: correcto | aparcado, nota, en } }. */
+    validaciones: jsonb("validaciones").$type<Record<string, { decision: "correcto" | "aparcado"; nota: string; en: string }>>().notNull().default({}),
+    creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+    actualizadaEn: timestamp("actualizada_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("rejillas_empresa_usuario_mes_uq").on(t.idUsuario, t.mes)],
+);
+
+/** Cada cara de la rejilla escaneada, ya derecha (JPEG), para verla al lado de lo leído. */
+export const rejillaEmpresaPaginas = pgTable(
+  "rejilla_empresa_paginas",
+  {
+    id: serial("id").primaryKey(),
+    idRejilla: integer("id_rejilla")
+      .notNull()
+      .references(() => rejillasEmpresa.id, { onDelete: "cascade" }),
+    n: integer("n").notNull(),
+    imagen: bytea("imagen").notNull(),
+  },
+  (t) => [uniqueIndex("rejilla_empresa_paginas_uq").on(t.idRejilla, t.n)],
+);

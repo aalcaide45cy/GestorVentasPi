@@ -673,6 +673,13 @@
       "when": 1795971390127,
       "tag": "0095_condiciones_tasa_extra",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1795971391127,
+      "tag": "0096_rejillas_empresa",
+      "breakpoints": true
     }
   ]
 }

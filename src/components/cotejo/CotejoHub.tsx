@@ -14,6 +14,7 @@ import CotejoPagos from "./CotejoPagos";
 import PendientesDeCobro from "./PendientesDeCobro";
 import HistoricoRejillas from "./HistoricoRejillas";
 import MisRejillas from "./MisRejillas";
+import ValidarRejillaEmpresa from "./ValidarRejillaEmpresa";
 
 interface Props {
   expedientes: ExpedienteDto[];
@@ -28,6 +29,7 @@ const PESTANAS = [
   { id: "pendientes", icono: "🔴", titulo: "Pendientes de cobro", ayuda: "Lo primero: qué coches siguen sin cobrar. Un coche está cobrado cuando su matrícula sale en alguna rejilla guardada. Aquí puedes marcar «No se cobra» los que nunca van a venir." },
   { id: "mes", icono: "📅", titulo: "Mi mes", ayuda: "Elige un mes: ves sus coches, subes la rejilla de la empresa (PDF o foto) y la app te dice cuáles te han pagado, todo en la misma vista. También puedes marcarlos a mano con la hoja delante." },
   { id: "historico", icono: "📚", titulo: "Histórico", ayuda: "Todas las matrículas de tus expedientes frente a todas las leídas de las rejillas guardadas, con un color por fila: lo que coincide, lo que no figura en ninguna rejilla y lo que está en una rejilla sin expediente." },
+  { id: "validar", icono: "🧾", titulo: "Validar rejilla", ayuda: "Rejilla del formato nuevo (desde octubre de 2026), escaneada: la app la lee, la cruza con tu liquidación (coches, importes por concepto y adicionales) y te enseña la hoja al lado. Cada línea que no cuadra la das por buena o la aparcas con una nota." },
   { id: "importes", icono: "✅", titulo: "¿Cuadran los importes?", ayuda: "Cruza la hoja de la empresa con tu liquidación de un mes, por matrícula e importe: faltan, sobran, distintos o duplicados." },
   { id: "rejillas", icono: "📁", titulo: "Mis rejillas", ayuda: "Todas las rejillas que has guardado, por mes: para verlas, buscar en ellas, ordenarlas y cambiarles el mes." },
   { id: "nomina", icono: "💶", titulo: "Mi nómina", ayuda: "Compara tu nómina con la liquidación, concepto a concepto: marca cada uno cuando lo veas cobrado." },
@@ -68,6 +70,7 @@ export default function CotejoHub({ expedientes, vendedores, esAdministrador, ca
       {activa === "pendientes" && <PendientesDeCobro vendedores={vendedores} idUsuarioActual={idUsuario} esAdministrador={esAdministrador} />}
       {activa === "mes" && <CotejoPagos expedientes={expedientes} vendedores={vendedores} idUsuarioActual={idUsuario} esAdministrador={esAdministrador} />}
       {activa === "historico" && <HistoricoRejillas vendedores={vendedores} idUsuarioActual={idUsuario} esAdministrador={esAdministrador} />}
+      {activa === "validar" && <ValidarRejillaEmpresa vendedores={vendedores} idUsuarioActual={idUsuario} esAdministrador={esAdministrador} />}
       {activa === "importes" && <ValidacionRejilla cat={cat} usuarioInicial={inicial} esAdmin={esAdministrador} />}
       {activa === "rejillas" && <MisRejillas esAdministrador={esAdministrador} />}
       {activa === "nomina" && <CotejoCobros cat={cat} usuarioInicial={inicial} esAdmin={esAdministrador} />}
