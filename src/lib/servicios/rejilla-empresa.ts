@@ -6,6 +6,7 @@ import { clientes, expedientes, marcas, modelos, rejillaEmpresaPaginas, rejillas
 import { HttpError } from "@/lib/auth/sesion";
 import { CONCEPTOS_EMPRESA, cruzarRejilla, estadoRejilla, leerRejillaEmpresa, type ClaveConcepto, type DatosApp, type EstadoRejilla, type LecturaEmpresa, type LineaCruce, type ValidacionLinea } from "@/lib/rejilla/formato-empresa";
 import { crearConceptoMes, listarConceptosMes } from "./conceptos-mes";
+import { avisarCochesQueFaltan } from "./cotejo";
 import { calcularVendedorMes } from "./liquidaciones";
 import { MAX_BYTES_OCR, enCola, imagenesDePdf, ocrImagenes, tipoDeFichero } from "./ocr";
 import { cargarAjustesOcr } from "./ocr-ajustes";
@@ -141,12 +142,15 @@ export async function subirRejillaEmpresa(ej: Ejecutor, idUsuario: number, datos
   const { lectura, paginas } = await leerFichero(datos);
   const mes = lectura.mes ?? mesIndicado;
   if (!mes || !mesRe.test(mes)) throw new HttpError(422, "No he podido leer el mes de la rejilla: elige el mes y vuelve a subirla.");
-  return ej.transaction(async (tx) => {
+  const res = await ej.transaction(async (tx) => {
     await tx.delete(rejillasEmpresa).where(and(eq(rejillasEmpresa.idUsuario, idUsuario), eq(rejillasEmpresa.mes, mes)));
     const [fila] = await tx.insert(rejillasEmpresa).values({ idUsuario, mes, nombreArchivo: nombreArchivo.slice(0, 255), archivo: datos, lecturaOcr: lectura, lectura }).returning({ id: rejillasEmpresa.id });
     if (paginas.length) await tx.insert(rejillaEmpresaPaginas).values(paginas.map((imagen, n) => ({ idRejilla: fila.id, n: n + 1, imagen })));
     return { id: fila.id, mes };
   });
+  // Como al guardar una rejilla antigua: aviso en la campana si faltan coches que debían venir este mes
+  await avisarCochesQueFaltan(ej, idUsuario, mes);
+  return res;
 }
 
 type FilaRejilla = Omit<typeof rejillasEmpresa.$inferSelect, "archivo">;
@@ -199,8 +203,9 @@ export async function paginaRejillaEmpresa(ej: Ejecutor, idUsuario: number, id: 
 }
 
 export async function borrarRejillaEmpresa(ej: Ejecutor, idUsuario: number, id: number): Promise<void> {
-  await filaPropia(ej, idUsuario, id);
+  const f = await filaPropia(ej, idUsuario, id);
   await ej.delete(rejillasEmpresa).where(eq(rejillasEmpresa.id, id));
+  await avisarCochesQueFaltan(ej, idUsuario, f.mes);
 }
 
 /* ---------------- Validar y corregir ---------------- */
@@ -256,8 +261,9 @@ const esquemaLectura = z.object({
 /** Guarda las correcciones a lo leído por OCR (lo original se conserva aparte). */
 export async function corregirLectura(ej: Ejecutor, idUsuario: number, id: number, entrada: unknown): Promise<void> {
   const lectura = esquemaLectura.parse(entrada);
-  await filaPropia(ej, idUsuario, id);
+  const f = await filaPropia(ej, idUsuario, id);
   await ej.update(rejillasEmpresa).set({ lectura, actualizadaEn: new Date() }).where(eq(rejillasEmpresa.id, id));
+  await avisarCochesQueFaltan(ej, idUsuario, f.mes);
 }
 
 /** Pasa la venta de servicios y la calidad de la hoja a los «conceptos del mes» de la app (sin duplicar los que ya estén). */

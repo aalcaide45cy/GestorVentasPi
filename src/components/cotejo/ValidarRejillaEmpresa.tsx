@@ -241,6 +241,7 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
                     Solo lo que no cuadra
                   </label>
                 </div>
+                <CalidadLectura lectura={d.lectura} />
                 {d.estado === "sin_plan" && <p style={{ color: "var(--danger)" }}>No hay plan de comisiones para {nombreMes(d.mes)}: no se puede cruzar.</p>}
                 {BLOQUES.map((b) => {
                   // Lo que no cuadra, primero
@@ -300,6 +301,11 @@ function FilaCruce({
         <span>✅</span>
         <b style={{ flex: "1 1 180px", minWidth: 0 }}>{l.titulo}</b>
         <span style={{ color: "var(--text-secondary)" }}>{l.bloque === "coches" || l.hoja === l.app ? l.app : `${l.hoja} · app ${l.app}`}</span>
+        {l.bloque === "coches" && l.hoja.includes("sin leer") && (
+          <span style={{ color: "var(--warning)", fontSize: "0.76rem" }} title="El OCR no ha podido leer el SI/NO de la columna «Financiado MFS» de este coche: míralo en la hoja y, si hace falta, corrígelo en «Corregir lo leído»">
+            · SI/NO sin leer
+          </span>
+        )}
       </div>
     );
   }
@@ -440,3 +446,19 @@ function CorregirLectura({ lectura, alGuardar }: { lectura: LecturaEmpresa; alGu
     </div>
   );
 }
+
+/** Qué ha conseguido leer el OCR de la hoja, para saber de un vistazo si hay que mirar algo a mano. */
+function CalidadLectura({ lectura }: { lectura: LecturaEmpresa }) {
+  const coches = lectura.coches.length;
+  const sinFin = lectura.coches.filter((c) => c.financiado === null).length;
+  // Una casilla vacía en un concepto sin unidades (regularización, otros…) es que no hay nada: cuenta como leída
+  const conceptos = lectura.conceptos.filter((c) => c.importe !== null || !CONCEPTOS_EMPRESA.find((d) => d.clave === c.clave)?.porUnidad).length;
+  const avisos = [sinFin > 0 ? `${sinFin} coche${sinFin === 1 ? "" : "s"} con el SI/NO de «Financiado» sin leer` : null, lectura.total === null ? "el total sin leer" : null, lectura.mes === null ? "el mes sin leer" : null].filter(Boolean);
+  return (
+    <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", padding: "0 2px" }} title="Lo que el OCR ha leído de la hoja escaneada. Lo que no se haya podido leer se corrige en «Corregir lo leído», mirando la hoja.">
+      📖 Leído de la hoja: <b>{coches} coches</b> · <b>{conceptos} de {lectura.conceptos.length} conceptos</b>{lectura.total !== null ? " · total" : ""}
+      {avisos.length > 0 ? <span style={{ color: "var(--warning)" }}> · Revisa: {avisos.join(", ")}</span> : <span style={{ color: "var(--success)" }}> · todo leído</span>}
+    </div>
+  );
+}
+

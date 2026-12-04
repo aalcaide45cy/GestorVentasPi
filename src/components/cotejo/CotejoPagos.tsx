@@ -37,7 +37,12 @@ interface Props {
   vendedores: { id: number; nombre: string }[];
   idUsuarioActual: number;
   esAdministrador: boolean;
+  /** Lleva a la pestaña «Validar rejilla» (rejilla del formato nuevo). */
+  irAValidar?: () => void;
 }
+
+/** Desde este mes la empresa usa la liquidación del formato nuevo, que se sube y valida en «Validar rejilla». */
+const PRIMER_MES_FORMATO_NUEVO = "2026-10";
 
 const COLORES: Record<EstadoCotejo, { texto: string; fondo: string; borde: string; icono: string }> = {
   pagado: { texto: "Comisionado", fondo: "rgba(34, 197, 94, 0.14)", borde: "#22c55e", icono: "🟢" },
@@ -76,7 +81,7 @@ const esMes = (m: string | null | undefined): m is string => /^\d{4}-(0[1-9]|1[0
  * ese mes (subirla, revisar lo leído y guardarla) y en el centro los coches del mes con su resultado. Mientras la rejilla leída no se guarda, el
  * cotejo ya se calcula con ella (vista previa), así se ve el resultado al instante y se corrige lo mal leído antes de guardar.
  */
-export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrador }: Props) {
+export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrador, irAValidar }: Props) {
   const { mostrar, confirmar } = useToast();
   const [idElegido, setIdVendedor] = useState<number | null>(null);
   const [mesGuardado, guardarMes] = usePreferencia("cotejo-mes");
@@ -142,6 +147,9 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
   const resumenes = useMemo(() => resumenPorMes(filasVisibles), [filasVisibles]);
 
   const mesesGuardados = useMemo(() => new Set(datos.rejillas.map((r) => r.mes)), [datos.rejillas]);
+  // Meses con rejilla del formato nuevo (sus matrículas ya cuentan como cobradas)
+  const mesesEmpresa = useMemo(() => new Set((datos.rejillasEmpresa ?? []).map((r) => r.mes)), [datos.rejillasEmpresa]);
+  const mesesConRejilla = useMemo(() => new Set([...mesesGuardados, ...mesesEmpresa]), [mesesGuardados, mesesEmpresa]);
   const mesesEnBorrador = useMemo(() => new Set(borradoresConMes.map((b) => b.mes)), [borradoresConMes]);
 
   // La lectura (que sigue aunque se cambie de pestaña) necesita saber qué coches hay y qué mes se está mirando
@@ -164,7 +172,9 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
   const filas = filasMes.filter((f) => (filtro === "todos" || f.estado === filtro) && (!dia || (f.coche && diaClave(f.coche) === dia)));
   const resumen = resumenes.get(mes) ?? { total: 0, pagados: 0, dudosos: 0, noPagados: 0, sinRejilla: 0, noSeCobra: 0 };
   const sinFecha = useMemo(() => filasSinMes(filasVisibles), [filasVisibles]);
-  const hayRejilla = mesesGuardados.has(mes) || mesesEnBorrador.has(mes);
+  const hayRejilla = mesesConRejilla.has(mes) || mesesEnBorrador.has(mes);
+  const empresaMes = (datos.rejillasEmpresa ?? []).find((r) => r.mes === mes);
+  const formatoNuevo = mes >= PRIMER_MES_FORMATO_NUEVO;
   const rejillaMes = datos.rejillas.find((r) => r.mes === mes);
   const borradorMes = borradores.find((b) => b.mes === mes);
   const otrosBorradores = borradores.filter((b) => b.mes !== mes);
@@ -388,7 +398,7 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
             📆 Calendario…
           </button>
           <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", display: "flex", gap: "12px", flexWrap: "wrap" }}>
-            <span>{mesesEnBorrador.has(mes) ? "📝 rejilla leída sin guardar" : mesesGuardados.has(mes) ? "📄 con rejilla guardada" : "▫️ sin rejilla"}</span>
+            <span>{mesesEnBorrador.has(mes) ? "📝 rejilla leída sin guardar" : mesesGuardados.has(mes) ? "📄 con rejilla guardada" : mesesEmpresa.has(mes) ? "🧾 con rejilla del formato nuevo" : "▫️ sin rejilla"}</span>
             {resumen.noPagados > 0 && <span>🔴 {resumen.noPagados} sin comisionar</span>}
             {resumen.dudosos > 0 && <span>🟡 {resumen.dudosos} dudosos</span>}
             {resumen.sinRejilla > 0 && <span>⚪ {resumen.sinRejilla} sin rejilla</span>}
@@ -408,7 +418,7 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
           mes={mes}
           dia={dia}
           resumenes={resumenes}
-          mesesGuardados={mesesGuardados}
+          mesesGuardados={mesesConRejilla}
           mesesEnBorrador={mesesEnBorrador}
           alAplicar={(m, d) => {
             guardarMes(m);
@@ -430,6 +440,7 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
         >
           <h3 style={{ margin: 0, fontSize: "1.02rem" }}>📄 Rejilla de {nombreMes(mes)}</h3>
           {/* Los tres pasos, con el que toca ahora resaltado */}
+{(!formatoNuevo || borradorMes || rejillaMes || hojasEnCurso > 0) && (
           <ol style={{ display: "flex", gap: "6px", flexWrap: "wrap", listStyle: "none", margin: 0, padding: 0, fontSize: "0.78rem" }}>
             {["Sube la hoja", "Revisa lo leído", "Guarda la rejilla"].map((texto, k) => {
               // paso 1: subir; 2: se está leyendo o hay un borrador que revisar; 4: ya guardada
@@ -443,6 +454,7 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
               );
             })}
           </ol>
+          )}
 
           {hojas.length > 0 && <ColaDeHojas hojas={hojas} motor={motorLectura} />}
 
@@ -523,10 +535,33 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
                 </button>
               </div>
             </div>
+          ) : empresaMes ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              <div style={{ fontSize: "0.88rem" }}>
+                🧾 Rejilla del formato nuevo: <b>{empresaMes.coches} matrículas</b>. Ya cuentan como cobradas aquí y en «Pendientes de cobro».
+              </div>
+              {irAValidar && (
+                <button type="button" className="btn btn-primary" style={{ padding: "4px 10px", alignSelf: "flex-start" }} onClick={irAValidar} title="Abre la pestaña donde se ve la hoja escaneada y se validan coches e importes">
+                  🧾 Ver y validar en «Validar rejilla»
+                </button>
+              )}
+            </div>
+          ) : formatoNuevo ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              <div style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }}>Desde octubre de 2026 la rejilla es del formato nuevo (liquidación por conceptos): súbela en «Validar rejilla» y sus matrículas contarán aquí como cobradas.</div>
+              {irAValidar && (
+                <button type="button" className="btn btn-primary" style={{ padding: "4px 10px", alignSelf: "flex-start" }} onClick={irAValidar}>
+                  🧾 Ir a «Validar rejilla»
+                </button>
+              )}
+            </div>
           ) : (
             <div style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }}>Todavía no has subido la rejilla de este mes: sin ella la app no puede decirte qué coches no te han pagado.</div>
           )}
 
+          {/* Subida de la rejilla antigua (solo matrículas); en los meses del formato nuevo se usa «Validar rejilla» */}
+          {(!formatoNuevo || borradorMes || rejillaMes || hojasEnCurso > 0) && (
+            <>
           <label className="btn btn-primary" style={{ cursor: "pointer", textAlign: "center", justifyContent: "center" }}>
             {hojasEnCurso > 0 ? `📄 Subir más hojas (${hojasEnCurso} en lectura)` : borradorMes || rejillaMes ? "📄 Subir otra hoja (PDF o foto)" : `📄 Subir la rejilla de ${mesCorto(mes)} (PDF o foto)`}
             <input type="file" multiple accept=".pdf,image/*" style={{ display: "none" }} onChange={(e) => { subirRejillas(e.target.files); e.target.value = ""; }} />
@@ -534,6 +569,8 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
           <BotonBiblioteca categorias={["rejilla"]} alElegir={(a) => subirRejillas(a)} />
           <div style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>Puedes subir varias a la vez o arrastrarlas aquí: se leen en segundo plano, de una en una (puedes cambiar de pestaña). Nada se guarda solo: cuando termina la lectura, revisa las matrículas, corrige lo que haga falta y pulsa «Guardar rejilla».</div>
           <SelectorMotorRelectura etiqueta="Leer con" />
+            </>
+          )}
 
           {otrosBorradores.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: "6px", borderTop: "1px solid var(--border-light)", paddingTop: "10px" }}>

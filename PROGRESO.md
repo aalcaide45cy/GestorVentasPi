@@ -14,6 +14,16 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.71.0 (04/12/2026)
+
+- Cotejo de pagos revisado para que la rejilla del formato nuevo encaje con todo lo demás:
+  - «Validar rejilla» es la primera pestaña y la que se abre por defecto.
+  - Las matrículas de las rejillas del formato nuevo cuentan como cobradas en «Pendientes de cobro», «Mi mes» e «Histórico» (sin contar dos veces si ese mes también hay rejilla antigua), y al subirla, corregirla o borrarla se actualiza el aviso de coches que faltan.
+  - «Mi mes»: en los meses del formato nuevo (desde octubre de 2026) ya no pide subir la hoja antigua; enseña la rejilla nueva con un botón para ir a validarla.
+  - «Histórico»: cuenta también las rejillas del formato nuevo; el ✏️ de corregir solo sale en las antiguas (las nuevas se corrigen en «Validar rejilla»).
+  - Pestañas «Importes (rejilla antigua)» y «Mis rejillas» con su alcance explicado.
+- Validar rejilla: resumen de lo que ha leído el OCR (coches, conceptos, total y qué falta por revisar) y aviso «SI/NO sin leer» en los coches cuyo «Financiado MFS» no se ha podido leer.
+
 ## Versión 1.70.1 (04/12/2026)
 
 - Validar rejilla, revisada en el navegador con un clon de los datos reales: lo que cuadra sale en una sola línea y lo que no cuadra va primero en cada bloque; el total tiene su propio bloque al final; una casilla vacía de regularización u otros ajustes sale como «vacío» (no «sin leer»); en móvil la hoja y el cruce se ponen uno debajo del otro; quitado un texto de ayuda repetido en la pestaña. Comprobado de principio a fin: aparcar con nota, deshacer y pasar servicios y calidad a los conceptos del mes (octubre queda validada, 2.043,00 € = 2.043,00 €).

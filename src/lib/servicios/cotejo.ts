@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Ejecutor } from "@/db";
-import { alertas, expedientes, expedientesNoSeCobra, rejillaFilas, rejillas, validacionesComision } from "@/db/schema";
+import { alertas, expedientes, expedientesNoSeCobra, rejillaFilas, rejillas, rejillasEmpresa, validacionesComision } from "@/db/schema";
 import { esAnulado } from "@/lib/anulados";
 import { cotejarPagos, mesesEsperados, type CocheCotejo, type PagoRejilla } from "@/lib/cotejo-pagos";
 import { nombreMes } from "@/lib/formato";
@@ -57,10 +57,18 @@ export interface RejillaGuardada {
   filas: number;
 }
 
+/** Rejilla del formato nuevo (escaneada y validada en «Validar rejilla»): sus matrículas cuentan como cobradas igual que las de las rejillas guardadas. */
+export interface RejillaEmpresaCotejo {
+  id: number;
+  mes: string;
+  coches: number;
+}
+
 export interface DatosCotejo {
   coches: CocheCotejo[];
   pagos: PagoRejilla[];
   rejillas: RejillaGuardada[];
+  rejillasEmpresa?: RejillaEmpresaCotejo[];
 }
 
 /** Un expediente como «coche» a cotejar con las rejillas. */
@@ -115,7 +123,22 @@ export async function datosCotejo(ej: Ejecutor, idUsuario: number): Promise<Dato
     for (const x of f) pagos.push({ mes: h.mes, matricula: x.matricula, importe: x.importe, confirmada: (x.confianza ?? 0) >= 100 });
     guardadas.push({ id: h.id, mes: h.mes, nombreArchivo: h.nombreArchivo, creadaEn: h.creadaEn.toISOString(), filas: f.length });
   }
-  return { coches, pagos, rejillas: guardadas };
+  // Rejillas del formato nuevo: sus «vehículos que computan» (ya corregidos a mano si hizo falta) son coches cobrados ese mes.
+  // Si ese mes también hay rejilla antigua con la misma matrícula, no se cuenta dos veces.
+  const yaEn = new Set(pagos.map((p) => `${p.mes}|${normalizarMatricula(p.matricula)}`));
+  const nuevas = await ej.select({ id: rejillasEmpresa.id, mes: rejillasEmpresa.mes, lectura: rejillasEmpresa.lectura }).from(rejillasEmpresa).where(eq(rejillasEmpresa.idUsuario, idUsuario)).orderBy(desc(rejillasEmpresa.mes));
+  const deEmpresa: RejillaEmpresaCotejo[] = [];
+  for (const n of nuevas) {
+    const lista = (n.lectura as { coches?: { matricula?: unknown }[] }).coches ?? [];
+    const mats = lista.map((c) => (typeof c.matricula === "string" ? normalizarMatricula(c.matricula) : "")).filter(Boolean);
+    for (const m of mats) {
+      if (yaEn.has(`${n.mes}|${m}`)) continue;
+      yaEn.add(`${n.mes}|${m}`);
+      pagos.push({ mes: n.mes, matricula: m, importe: null, confirmada: true });
+    }
+    deEmpresa.push({ id: n.id, mes: n.mes, coches: mats.length });
+  }
+  return { coches, pagos, rejillas: guardadas, rejillasEmpresa: deEmpresa };
 }
 
 /** Guarda (sustituyendo la del mismo mes) las matrículas de una rejilla ya revisadas por el usuario. */

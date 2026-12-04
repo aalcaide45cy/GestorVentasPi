@@ -274,7 +274,7 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
       bloque: BLOQUE_DE[def.clave],
       titulo: def.etiqueta,
       // Una casilla vacía en un concepto sin unidades (regularización, otros…) es que no hay nada ese mes
-      hoja: hImp === null ? (def.porUnidad ? "sin leer" : "vacío") : `${unidades(h?.unidades)}${eur(hImp)}`,
+      hoja: hImp === null ? (def.porUnidad ? "sin leer" : "vacío") : `${unidades(h?.unidades ?? (hImp === 0 ? 0 : null))}${eur(hImp)}`,
       app: `${unidades(a.unidades)}${eur(a.importe)}`,
       estado: ok ? "ok" : "distinto",
       diferencia: hImp === null ? undefined : hImp - a.importe,

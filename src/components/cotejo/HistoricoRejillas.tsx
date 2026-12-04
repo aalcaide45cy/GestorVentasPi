@@ -57,6 +57,8 @@ export default function HistoricoRejillas({ vendedores, idUsuarioActual, esAdmin
   const visibles = filtro === "todos" ? filas : filas.filter((f) => categoria(f) === filtro);
   const matriculasRejillas = new Set(datos?.pagos.map((p) => p.matricula) ?? []).size;
 
+  // Meses con rejilla antigua (las del formato nuevo se corrigen en «Validar rejilla»)
+  const mesesAntiguos = new Set((datos?.rejillas ?? []).map((r) => r.mes));
   const columnas: ColumnaTabla<FilaCotejo>[] = [
     {
       clave: "resultado",
@@ -82,10 +84,12 @@ export default function HistoricoRejillas({ vendedores, idUsuarioActual, esAdmin
       valor: (f) => (f.mesRejilla ? 1 : 0),
       ayuda: "Abre las matrículas leídas de la rejilla de ese mes para cambiarlas, añadir o quitar",
       celda: (f) =>
-        f.mesRejilla ? (
+        f.mesRejilla && mesesAntiguos.has(f.mesRejilla) ? (
           <button type="button" className="btn btn-secondary" style={{ padding: "2px 8px", fontSize: "0.8rem" }} title={`Ver y corregir las matrículas leídas de la rejilla de ${nombreMes(f.mesRejilla)}`} onClick={() => setCorrigiendo(f.mesRejilla)}>
             ✏️
           </button>
+        ) : f.mesRejilla ? (
+          <span title="Rejilla del formato nuevo: lo leído se corrige en «Validar rejilla» › Corregir lo leído">🧾</span>
         ) : (
           <span style={{ color: "var(--text-muted)" }}>-</span>
         ),
@@ -102,6 +106,8 @@ export default function HistoricoRejillas({ vendedores, idUsuarioActual, esAdmin
     { id: "sin_rejilla", texto: "Aún sin rejilla", n: cuentas.sin_rejilla, color: COLOR.sin_rejilla.borde, icono: COLOR.sin_rejilla.icono },
   ];
 
+  // Las antiguas (guardadas en «Mi mes») y las del formato nuevo (subidas en «Validar rejilla»)
+  const nRejillas = datos ? datos.rejillas.length + (datos.rejillasEmpresa ?? []).length : 0;
   return (
     <section className="glass-panel" style={{ padding: "16px", display: "flex", flexDirection: "column", gap: "14px" }}>
       <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
@@ -110,7 +116,8 @@ export default function HistoricoRejillas({ vendedores, idUsuarioActual, esAdmin
           <p style={{ margin: "2px 0 0 0", color: "var(--text-secondary)", fontSize: "0.85rem" }}>
             {datos ? (
               <>
-                {datos.coches.filter((c) => c.matricula.trim()).length} expedientes con matrícula · {matriculasRejillas} matrículas leídas en {datos.rejillas.length} rejilla{datos.rejillas.length === 1 ? "" : "s"} guardada{datos.rejillas.length === 1 ? "" : "s"}
+                {datos.coches.filter((c) => c.matricula.trim()).length} expedientes con matrícula · {matriculasRejillas} matrículas leídas en {nRejillas} rejilla{nRejillas === 1 ? "" : "s"} guardada{nRejillas === 1 ? "" : "s"}
+                {(datos.rejillasEmpresa ?? []).length > 0 ? ` (${(datos.rejillasEmpresa ?? []).length} del formato nuevo)` : ""}
               </>
             ) : (
               "Cargando…"
@@ -131,8 +138,8 @@ export default function HistoricoRejillas({ vendedores, idUsuarioActual, esAdmin
         )}
       </div>
 
-      {datos && datos.rejillas.length === 0 && (
-        <p style={{ margin: 0, color: "var(--text-secondary)" }}>Todavía no hay ninguna rejilla guardada. Súbela en la pestaña «Mi mes» y sus matrículas quedarán aquí, comparadas con tus expedientes.</p>
+      {datos && nRejillas === 0 && (
+        <p style={{ margin: 0, color: "var(--text-secondary)" }}>Todavía no hay ninguna rejilla guardada. Súbela en «Validar rejilla» (formato nuevo) o en «Mi mes» (antiguas) y sus matrículas quedarán aquí, comparadas con tus expedientes.</p>
       )}
 
       {datos && datos.rejillas.length > 0 && (

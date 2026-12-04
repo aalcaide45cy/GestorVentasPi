@@ -136,7 +136,7 @@ export default function MisRejillas({ esAdministrador }: { esAdministrador: bool
       <div>
         <h3 style={{ margin: 0 }}>📁 Mis rejillas guardadas</h3>
         <p style={{ margin: "4px 0 0", color: "var(--text-secondary)", fontSize: "0.85rem" }}>
-          Cada rejilla que guardas queda aquí con el mes al que pertenece. Pulsa «Ver» para recorrer sus filas (con buscador y orden) junto a tu liquidación de ese mes, o «Cambiar mes» si la guardaste en el mes equivocado. Una rejilla nueva del mismo mes sustituye a la anterior.
+          Cada rejilla que guardas queda aquí con el mes al que pertenece. Pulsa «Ver» para recorrer sus filas (con buscador y orden) junto a tu liquidación de ese mes, o «Cambiar mes» si la guardaste en el mes equivocado. Una rejilla nueva del mismo mes sustituye a la anterior. Son las rejillas antiguas (solo matrículas e importes); las del formato nuevo, desde octubre de 2026, están en «Validar rejilla».
         </p>
       </div>
       <TablaDatos<RejillaGuardada> id="rejillas-guardadas" columnas={columnas} filas={datos} clave={(r) => r.id} placeholder="Buscar por mes, vendedor, archivo…" vacio="Todavía no has guardado ninguna rejilla." />
