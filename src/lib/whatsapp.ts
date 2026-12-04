@@ -199,3 +199,30 @@ export function redactarTiempos(plantilla: string, datos: { cliente: string; des
   });
   return { texto: texto.trim(), faltan: [...faltan] };
 }
+
+/** Bastidores (VIN de 17 caracteres, sin I, O ni Q, con letras y cifras) que aparecen en un texto, en mayúsculas y sin repetir. */
+export function bastidoresEnTexto(texto: string): string[] {
+  const vistos = new Set<string>();
+  for (const m of texto.toUpperCase().matchAll(/(?<![A-Z0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Z0-9])/g)) {
+    const v = m[0];
+    if (/[A-Z]/.test(v) && /\d/.test(v)) vistos.add(v);
+  }
+  return [...vistos];
+}
+
+export type ContrasteBastidor =
+  | { estado: "vacio" }
+  | { estado: "ok"; bastidor: string }
+  | { estado: "distinto"; encontrados: string[]; delExpediente: string }
+  | { estado: "sin_bastidor_en_texto" }
+  | { estado: "expediente_sin_bastidor"; encontrados: string[] };
+
+/** Contrasta el texto pegado del pedido con el bastidor del expediente, para no mandar los tiempos de otro coche. */
+export function contrastarBastidor(pegado: string, vinExpediente: string | null | undefined): ContrasteBastidor {
+  if (!pegado.trim()) return { estado: "vacio" };
+  const encontrados = bastidoresEnTexto(pegado);
+  const propio = (vinExpediente ?? "").replace(/\s/g, "").toUpperCase();
+  if (!propio) return { estado: "expediente_sin_bastidor", encontrados };
+  if (encontrados.length === 0) return pegado.toUpperCase().replace(/\s/g, "").includes(propio) ? { estado: "ok", bastidor: propio } : { estado: "sin_bastidor_en_texto" };
+  return encontrados.includes(propio) ? { estado: "ok", bastidor: propio } : { estado: "distinto", encontrados, delExpediente: propio };
+}

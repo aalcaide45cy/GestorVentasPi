@@ -8,14 +8,14 @@ import { cambiarSobre, useCorreoEnviado } from "@/lib/correo-enviados";
 import type { ExpedienteDto } from "@/lib/dto";
 import { usePreferencia } from "@/lib/preferencias";
 import { CLAVE_MARGEN_RETRASO, leerMargenRetraso, plantillaPropuesta, usePlantillasWa } from "@/lib/whatsapp-plantillas";
-import { CAMPO_WHATSAPP_TIEMPOS, PLANTILLA_TIEMPOS, enlaceWhatsapp, evaluarRetraso, extraerFechasPedido, numeroWhatsapp, redactarTiempos } from "@/lib/whatsapp";
+import { CAMPO_WHATSAPP_TIEMPOS, PLANTILLA_TIEMPOS, contrastarBastidor, enlaceWhatsapp, evaluarRetraso, extraerFechasPedido, numeroWhatsapp, redactarTiempos } from "@/lib/whatsapp";
 
 /**
  * WhatsApp al cliente con los tiempos de entrega: se pega el texto del pedido (Intranet), se sacan las dos fechas y se rellena el mensaje.
  * El texto pegado solo sirve para rellenar el mensaje: no se guarda. Se puede retocar todo y se abre WhatsApp con el texto escrito.
  */
 export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: ExpedienteDto; alCerrar: () => void }) {
-  const { mostrar } = useToast();
+  const { mostrar, confirmar } = useToast();
   const [plantillas] = usePlantillasWa();
   const [margenGuardado] = usePreferencia(CLAVE_MARGEN_RETRASO);
   const margen = leerMargenRetraso(margenGuardado);
@@ -30,6 +30,8 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
   const enviadoEn = useCorreoEnviado(CAMPO_WHATSAPP_TIEMPOS, exp.id_expediente, true);
   const enVerde = !!enviadoEn;
   const sacadas = useMemo(() => extraerFechasPedido(pegado), [pegado]);
+  // El texto pegado debe ser el pedido de ESTE coche: se contrasta su bastidor con el del expediente
+  const contraste = useMemo(() => contrastarBastidor(pegado, exp.vin), [pegado, exp.vin]);
   const desde = desdeMano ?? sacadas.desde;
   const hasta = hastaMano ?? sacadas.hasta;
   const acordada = acordadaMano ?? sacadas.acordada;
@@ -49,6 +51,15 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
     }
   };
   const abrir = async () => {
+    if (contraste.estado === "distinto") {
+      const seguir = await confirmar({
+        titulo: "El pedido pegado no es de este coche",
+        texto: `El texto pegado trae el bastidor ${contraste.encontrados.join(", ")} y este expediente es el ${contraste.delExpediente}. ¿Enviar igualmente?`,
+        aceptar: "Enviar igualmente",
+        peligro: true,
+      });
+      if (!seguir) return;
+    }
     window.open(enlaceWhatsapp(numero, texto), "_blank", "noopener,noreferrer");
     // Se espera a que quede guardado: así el histórico del Centro de envíos ya lo enseña al volver
     await cambiar(true, texto);
@@ -133,6 +144,17 @@ export default function ModalWhatsappTiempos({ exp, alCerrar }: { exp: Expedient
           </select>
         </label>
       )}
+      {contraste.estado === "distinto" && (
+        <div role="alert" style={{ padding: "8px 12px", borderLeft: "4px solid var(--danger)", background: "var(--bg-card)", borderRadius: "var(--radius-sm)", fontSize: "0.9rem" }}>
+          <strong style={{ color: "var(--danger)" }}>⛔ Este pedido no parece de este expediente</strong>
+          <div style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+            Bastidor del texto pegado: <b>{contraste.encontrados.join(", ")}</b> · Bastidor del expediente: <b>{contraste.delExpediente}</b>. Revisa que has copiado el pedido correcto.
+          </div>
+        </div>
+      )}
+      {contraste.estado === "ok" && <div style={{ color: "var(--success)", fontSize: "0.85rem" }}>✓ El bastidor del texto pegado coincide con el del expediente ({contraste.bastidor}).</div>}
+      {contraste.estado === "sin_bastidor_en_texto" && <div style={{ color: "var(--warning)", fontSize: "0.85rem" }}>⚠️ No encuentro ningún bastidor en el texto pegado: no puedo comprobar que sea el pedido de este coche.</div>}
+      {contraste.estado === "expediente_sin_bastidor" && <div style={{ color: "var(--warning)", fontSize: "0.85rem" }}>⚠️ El expediente no tiene bastidor: no puedo comprobar que el texto pegado sea de este coche{contraste.encontrados.length ? ` (el texto trae ${contraste.encontrados.join(", ")})` : ""}.</div>}
       {pegado.trim() && (!sacadas.desde || !sacadas.hasta) && (
         <div style={{ color: "var(--warning)", fontSize: "0.88rem" }}>⚠️ No he encontrado {!sacadas.desde && !sacadas.hasta ? "ninguna de las dos fechas" : !sacadas.desde ? "la fecha «desde»" : "la fecha «hasta»"} en el texto: escríbela a mano.</div>
       )}

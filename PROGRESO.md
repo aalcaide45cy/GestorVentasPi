@@ -14,6 +14,10 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.68.3 (04/12/2026)
+
+- WhatsApp de tiempos de entrega: el texto pegado del pedido se contrasta con el bastidor del expediente. Si trae otro bastidor sale un aviso en rojo y, al abrir WhatsApp, se pide confirmación; si coincide sale ✓; si no hay bastidor en el texto o en el expediente, avisa de que no se puede comprobar.
+
 ## Versión 1.68.2 (04/12/2026)
 
 - WhatsApp: el enlace se abre con api.whatsapp.com/send en vez de wa.me, cuya redirección estropeaba los emoticonos de las plantillas.

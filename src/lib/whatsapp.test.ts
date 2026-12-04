@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enlaceWhatsapp, numeroWhatsapp, PLANTILLA_SEGURO, PLANTILLA_WHATSAPP, redactarSeguro, redactarWhatsapp } from "./whatsapp";
+import { bastidoresEnTexto, contrastarBastidor, enlaceWhatsapp, numeroWhatsapp, PLANTILLA_SEGURO, PLANTILLA_WHATSAPP, redactarSeguro, redactarWhatsapp } from "./whatsapp";
 
 const datos = { nombre: "Ana Ejemplo Prueba", matricula: "0000BBB", fecha_matricula: "26/11/2026", bastidor: "VF1TEST0000000001", dia: "03/12/2026", hora: "16:00" };
 
@@ -41,5 +41,23 @@ describe("aviso al compañero de los seguros", () => {
     expect(r.texto).not.toContain("Entrega prevista");
     expect(r.faltan).toEqual(["matrícula"]);
     expect(redactarSeguro(PLANTILLA_SEGURO, { ...cliente, entrega: "03/12/2026 a las 16:00" }).texto).toContain("Entrega prevista: 03/12/2026 a las 16:00");
+  });
+});
+
+describe("contraste del bastidor del pedido pegado", () => {
+  const vin = "VF1RJL003UC470354";
+  it("cuadra si el texto trae el bastidor del expediente", () => {
+    expect(contrastarBastidor(`Pedido 123\nBastidor: ${vin}\nFecha 10/12/2026`, vin)).toEqual({ estado: "ok", bastidor: vin });
+  });
+  it("avisa si el texto trae otro bastidor", () => {
+    expect(contrastarBastidor("Bastidor UU1DJF00677991237", vin)).toEqual({ estado: "distinto", encontrados: ["UU1DJF00677991237"], delExpediente: vin });
+  });
+  it("sin bastidor en el texto o en el expediente", () => {
+    expect(contrastarBastidor("Fecha estimada 10/12/2026", vin).estado).toBe("sin_bastidor_en_texto");
+    expect(contrastarBastidor(`VIN ${vin}`, null).estado).toBe("expediente_sin_bastidor");
+    expect(contrastarBastidor("   ", vin).estado).toBe("vacio");
+  });
+  it("no confunde números largos con bastidores", () => {
+    expect(bastidoresEnTexto("Ref 12345678901234567 y VF1RJL003UC470354")).toEqual(["VF1RJL003UC470354"]);
   });
 });
