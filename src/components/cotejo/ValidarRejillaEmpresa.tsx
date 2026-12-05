@@ -12,8 +12,9 @@ import { CONCEPTOS_EMPRESA, type Bloque, type LecturaEmpresa, type LineaCruce } 
 import type { DetalleRejillaEmpresa, ResumenRejillaEmpresa } from "@/lib/servicios/rejilla-empresa";
 
 const ESTADO_REJILLA: Record<ResumenRejillaEmpresa["estado"], { texto: string; color: string }> = {
-  pendiente: { texto: "⏳ Por validar", color: "var(--warning)" },
+  pendiente: { texto: "⏳ Por revisar", color: "var(--warning)" },
   aparcada: { texto: "⏸ Aparcada", color: "var(--primary)" },
+  revisada: { texto: "🟢 Revisada · falta validar", color: "var(--primary)" },
   validada: { texto: "✅ Validada", color: "var(--success)" },
   sin_plan: { texto: "⚠️ Sin plan ese mes", color: "var(--danger)" },
 };
@@ -109,8 +110,8 @@ export default function ValidarRejillaEmpresa({ vendedores, idUsuarioActual, esA
               <button type="button" className="btn btn-secondary" onClick={() => void borrar(r)} title="Borra esta rejilla escaneada (por ejemplo, para subirla otra vez)">
                 🗑️ Borrar
               </button>
-              <button type="button" className="btn btn-primary" onClick={() => setAbierta(r.id)}>
-                Validar
+              <button type="button" className="btn btn-primary" onClick={() => setAbierta(r.id)} title={r.estado === "validada" ? "Ver la rejilla ya validada" : "Revisa la rejilla frente a la app; cuando esté bien, la validas tú dentro"}>
+                {r.estado === "validada" ? "Ver" : "Revisar"}
               </button>
             </div>
           ))}
@@ -145,6 +146,21 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
     try {
       await llamar(`${base}&accion=validar`, { method: "PUT", cuerpo: { clave, decision, nota: textoNota } });
       setNota(null);
+      recargar();
+    } catch (e) {
+      mostrar(textoError(e), "error");
+    }
+  };
+
+  const validarRejilla = async (validada: boolean) => {
+    if (!d) return;
+    if (validada && d.aparcadas > 0) {
+      const si = await confirmar({ titulo: "¿Validar con líneas aparcadas?", texto: `Tienes ${d.aparcadas} línea(s) aparcada(s). Si la validas, sus coches contarán como comisionados y lo aparcado seguirá apuntado con su nota.`, aceptar: "Validar" });
+      if (!si) return;
+    }
+    try {
+      await llamar(`${base}&accion=validar-rejilla`, { method: "PUT", cuerpo: { validada } });
+      mostrar(validada ? `Rejilla de ${nombreMes(d.mes)} validada: sus coches ya cuentan como comisionados` : "Validación deshecha", "exito");
       recargar();
     } catch (e) {
       mostrar(textoError(e), "error");
@@ -193,6 +209,22 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
           <button type="button" className="btn btn-secondary" onClick={() => setCorrigiendo((v) => !v)}>
             {corrigiendo ? "Volver al cruce" : "✏️ Corregir lo leído"}
           </button>
+          {d && !corrigiendo && d.estado !== "sin_plan" && (d.validadaEn ? (
+            <button type="button" className="btn btn-secondary" onClick={() => void validarRejilla(false)} title="Vuelve a dejarla sin validar: sus coches dejan de contar como comisionados">
+              ↩️ Deshacer validación
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ background: d.pendientes > 0 ? undefined : "var(--success)", borderColor: d.pendientes > 0 ? undefined : "var(--success)" }}
+              disabled={d.pendientes > 0}
+              onClick={() => void validarRejilla(true)}
+              title={d.pendientes > 0 ? `Antes, decide las ${d.pendientes} línea(s) que no cuadran (Correcto o Aparcar)` : "Confirmas que has revisado la rejilla: sus coches pasan a contar como comisionados"}
+            >
+              ✅ Validar rejilla
+            </button>
+          ))}
           <button type="button" className="btn btn-primary" onClick={alCerrar}>
             Cerrar
           </button>
@@ -205,7 +237,10 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", minHeight: 0 }}>
           {/* Resumen arriba, siempre a la vista */}
           <div style={{ ...caja, padding: "8px 12px", display: "flex", gap: "14px", flexWrap: "wrap", alignItems: "center" }}>
-            <span style={{ color: ESTADO_REJILLA[d.estado].color, fontWeight: 800 }}>{ESTADO_REJILLA[d.estado].texto}</span>
+            <span style={{ color: ESTADO_REJILLA[d.estado].color, fontWeight: 800 }} title={d.validadaEn ? undefined : "Mientras no la valides, sus coches no cuentan como comisionados en el cotejo"}>
+              {ESTADO_REJILLA[d.estado].texto}
+              {d.validadaEn ? ` el ${new Date(d.validadaEn).toLocaleDateString("es-ES")}` : ""}
+            </span>
             <span>
               Hoja <b>{d.totalHoja === null ? "sin leer" : euros(d.totalHoja)}</b> · App <b>{d.totalApp === null ? "—" : euros(d.totalApp)}</b>
             </span>

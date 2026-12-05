@@ -131,7 +131,7 @@ describe("cruce con la app", () => {
   it("si todo coincide no hay nada pendiente", () => {
     const l = cruzarRejilla(hoja, app());
     expect(l.filter((x) => x.estado !== "ok")).toEqual([]);
-    expect(estadoRejilla(l, {}).estado).toBe("validada");
+    expect(estadoRejilla(l, {}).estado).toBe("revisada");
   });
 
   it("un coche de la app que no está en la hoja sale el primero; uno de la hoja que no está en la app también se marca", () => {
@@ -152,6 +152,6 @@ describe("cruce con la app", () => {
     expect(estadoRejilla(l, {})).toMatchObject({ estado: "pendiente", pendientes: 2 });
     const en = "2026-12-04T10:00:00Z";
     expect(estadoRejilla(l, { "concepto:acciones": { decision: "aparcado", nota: "Falta calidad", en }, total: { decision: "aparcado", nota: "", en } }).estado).toBe("aparcada");
-    expect(estadoRejilla(l, { "concepto:acciones": { decision: "correcto", nota: "", en }, total: { decision: "correcto", nota: "", en } }).estado).toBe("validada");
+    expect(estadoRejilla(l, { "concepto:acciones": { decision: "correcto", nota: "", en }, total: { decision: "correcto", nota: "", en } }).estado).toBe("revisada");
   });
 });

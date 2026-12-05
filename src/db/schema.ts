@@ -1803,6 +1803,8 @@ export const rejillasEmpresa = pgTable(
     lectura: jsonb("lectura").notNull(),
     /** Decisión por línea del cruce: { [clave]: { decision: correcto | aparcado, nota, en } }. */
     validaciones: jsonb("validaciones").$type<Record<string, { decision: "correcto" | "aparcado"; nota: string; en: string }>>().notNull().default({}),
+    /** Cuándo la validó el vendedor tras revisarla. Hasta entonces sus coches no cuentan como comisionados en el cotejo. */
+    validadaEn: timestamp("validada_en", { withTimezone: true }),
     creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
     actualizadaEn: timestamp("actualizada_en", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -148,7 +148,8 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
 
   const mesesGuardados = useMemo(() => new Set(datos.rejillas.map((r) => r.mes)), [datos.rejillas]);
   // Meses con rejilla del formato nuevo (sus matrículas ya cuentan como cobradas)
-  const mesesEmpresa = useMemo(() => new Set((datos.rejillasEmpresa ?? []).map((r) => r.mes)), [datos.rejillasEmpresa]);
+  // Solo las validadas cuentan como rejilla del mes (las demás están pendientes de revisar)
+  const mesesEmpresa = useMemo(() => new Set((datos.rejillasEmpresa ?? []).filter((r) => r.validada).map((r) => r.mes)), [datos.rejillasEmpresa]);
   const mesesConRejilla = useMemo(() => new Set([...mesesGuardados, ...mesesEmpresa]), [mesesGuardados, mesesEmpresa]);
   const mesesEnBorrador = useMemo(() => new Set(borradoresConMes.map((b) => b.mes)), [borradoresConMes]);
 
@@ -398,7 +399,7 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
             📆 Calendario…
           </button>
           <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", display: "flex", gap: "12px", flexWrap: "wrap" }}>
-            <span>{mesesEnBorrador.has(mes) ? "📝 rejilla leída sin guardar" : mesesGuardados.has(mes) ? "📄 con rejilla guardada" : mesesEmpresa.has(mes) ? "🧾 con rejilla del formato nuevo" : "▫️ sin rejilla"}</span>
+            <span>{mesesEnBorrador.has(mes) ? "📝 rejilla leída sin guardar" : mesesGuardados.has(mes) ? "📄 con rejilla guardada" : mesesEmpresa.has(mes) ? "🧾 con rejilla del formato nuevo validada" : empresaMes ? "⏳ rejilla del formato nuevo por validar" : "▫️ sin rejilla"}</span>
             {resumen.noPagados > 0 && <span>🔴 {resumen.noPagados} sin comisionar</span>}
             {resumen.dudosos > 0 && <span>🟡 {resumen.dudosos} dudosos</span>}
             {resumen.sinRejilla > 0 && <span>⚪ {resumen.sinRejilla} sin rejilla</span>}
@@ -538,11 +539,19 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
           ) : empresaMes ? (
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               <div style={{ fontSize: "0.88rem" }}>
-                🧾 Rejilla del formato nuevo: <b>{empresaMes.coches} matrículas</b>. Ya cuentan como cobradas aquí y en «Pendientes de cobro».
+                {empresaMes.validada ? (
+                  <>
+                    ✅ Rejilla del formato nuevo <b>validada</b>: <b>{empresaMes.coches} matrículas</b>. Cuentan como cobradas aquí y en «Pendientes de cobro».
+                  </>
+                ) : (
+                  <>
+                    ⏳ Rejilla del formato nuevo subida (<b>{empresaMes.coches} matrículas</b>), <b>pendiente de revisar y validar</b>. Hasta que la valides, sus coches no cuentan como cobrados.
+                  </>
+                )}
               </div>
               {irAValidar && (
-                <button type="button" className="btn btn-primary" style={{ padding: "4px 10px", alignSelf: "flex-start" }} onClick={irAValidar} title="Abre la pestaña donde se ve la hoja escaneada y se validan coches e importes">
-                  🧾 Ver y validar en «Validar rejilla»
+                <button type="button" className="btn btn-primary" style={{ padding: "4px 10px", alignSelf: "flex-start" }} onClick={irAValidar} title="Abre la pestaña donde se ve la hoja escaneada, se revisan coches e importes y se valida">
+                  🧾 {empresaMes.validada ? "Ver en «Validar rejilla»" : "Revisar en «Validar rejilla»"}
                 </button>
               )}
             </div>

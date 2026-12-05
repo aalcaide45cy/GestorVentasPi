@@ -127,6 +127,8 @@ export interface ResumenRejillaEmpresa {
   totalHoja: number | null;
   totalApp: number | null;
   actualizadaEn: string;
+  /** Cuándo la validó el vendedor (null = aún no): solo las validadas cuentan como comisionadas en el cotejo. */
+  validadaEn: string | null;
 }
 
 export interface DetalleRejillaEmpresa extends ResumenRejillaEmpresa {
@@ -164,15 +166,18 @@ const columnas = {
   validaciones: rejillasEmpresa.validaciones,
   creadaEn: rejillasEmpresa.creadaEn,
   actualizadaEn: rejillasEmpresa.actualizadaEn,
+  validadaEn: rejillasEmpresa.validadaEn,
 };
 
 async function cruce(ej: Ejecutor, f: FilaRejilla): Promise<{ resumen: ResumenRejillaEmpresa; lineas: LineaCruce[] }> {
   const lectura = f.lectura as LecturaEmpresa;
   const app = await datosAppDelMes(ej, f.idUsuario, f.mes);
-  const base = { id: f.id, mes: f.mes, nombreArchivo: f.nombreArchivo, totalHoja: lectura.total, actualizadaEn: f.actualizadaEn.toISOString() };
-  if (!app) return { resumen: { ...base, estado: "sin_plan", pendientes: 0, aparcadas: 0, problemas: 0, totalApp: null }, lineas: [] };
+  const base = { id: f.id, mes: f.mes, nombreArchivo: f.nombreArchivo, totalHoja: lectura.total, actualizadaEn: f.actualizadaEn.toISOString(), validadaEn: f.validadaEn ? f.validadaEn.toISOString() : null };
+  if (!app) return { resumen: { ...base, estado: f.validadaEn ? "validada" : "sin_plan", pendientes: 0, aparcadas: 0, problemas: 0, totalApp: null }, lineas: [] };
   const lineas = cruzarRejilla(lectura, app);
-  return { resumen: { ...base, ...estadoRejilla(lineas, f.validaciones), totalApp: app.total }, lineas };
+  const e = estadoRejilla(lineas, f.validaciones);
+  // La validación la hace el vendedor: mientras no la valide, como mucho está «revisada»
+  return { resumen: { ...base, ...e, estado: f.validadaEn ? "validada" : e.estado, totalApp: app.total }, lineas };
 }
 
 export async function listarRejillasEmpresa(ej: Ejecutor, idUsuario: number): Promise<ResumenRejillaEmpresa[]> {
@@ -219,13 +224,17 @@ const esquemaValidacion = z.object({
 /** Marca una línea como «correcto» o «aparcado» (con nota), o la deja otra vez sin decidir (decision = null). */
 export async function validarLinea(ej: Ejecutor, idUsuario: number, id: number, entrada: unknown): Promise<void> {
   const d = esquemaValidacion.parse(entrada);
-  await ej.transaction(async (tx) => {
+  const estabaValidada = await ej.transaction(async (tx) => {
     const f = await filaPropia(tx, idUsuario, id);
     const v = { ...f.validaciones };
     if (d.decision === null) delete v[d.clave];
     else v[d.clave] = { decision: d.decision, nota: d.nota, en: new Date().toISOString() };
-    await tx.update(rejillasEmpresa).set({ validaciones: v, actualizadaEn: new Date() }).where(eq(rejillasEmpresa.id, id));
+    // Cambiar una decisión obliga a volver a validar la rejilla
+    await tx.update(rejillasEmpresa).set({ validaciones: v, actualizadaEn: new Date(), validadaEn: null }).where(eq(rejillasEmpresa.id, id));
+    return f.validadaEn ? f.mes : null;
   });
+  // Si estaba validada, sus coches dejan de contar como comisionados: se actualiza el aviso de coches que faltan
+  if (estabaValidada) await avisarCochesQueFaltan(ej, idUsuario, estabaValidada);
 }
 
 const centimos = z.number().int().min(-100_000_000).max(100_000_000).nullable();
@@ -262,7 +271,22 @@ const esquemaLectura = z.object({
 export async function corregirLectura(ej: Ejecutor, idUsuario: number, id: number, entrada: unknown): Promise<void> {
   const lectura = esquemaLectura.parse(entrada);
   const f = await filaPropia(ej, idUsuario, id);
-  await ej.update(rejillasEmpresa).set({ lectura, actualizadaEn: new Date() }).where(eq(rejillasEmpresa.id, id));
+  // Si cambia lo leído, hay que volver a revisarla y validarla
+  await ej.update(rejillasEmpresa).set({ lectura, actualizadaEn: new Date(), validadaEn: null }).where(eq(rejillasEmpresa.id, id));
+  await avisarCochesQueFaltan(ej, idUsuario, f.mes);
+}
+
+/**
+ * El vendedor valida la rejilla tras revisarla (o deshace la validación). Solo se puede validar si no queda ninguna línea sin decidir.
+ * Desde ese momento sus coches cuentan como comisionados en el cotejo de pagos.
+ */
+export async function validarRejillaEmpresa(ej: Ejecutor, idUsuario: number, id: number, validada: boolean): Promise<void> {
+  const f = await filaPropia(ej, idUsuario, id);
+  if (validada) {
+    const { resumen } = await cruce(ej, f);
+    if (resumen.pendientes > 0) throw new HttpError(409, `Quedan ${resumen.pendientes} línea(s) sin decidir: dalas por buenas o apárcalas antes de validar.`);
+  }
+  await ej.update(rejillasEmpresa).set({ validadaEn: validada ? new Date() : null, actualizadaEn: new Date() }).where(eq(rejillasEmpresa.id, id));
   await avisarCochesQueFaltan(ej, idUsuario, f.mes);
 }
 

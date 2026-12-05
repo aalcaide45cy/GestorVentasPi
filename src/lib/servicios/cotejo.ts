@@ -62,6 +62,8 @@ export interface RejillaEmpresaCotejo {
   id: number;
   mes: string;
   coches: number;
+  /** Solo las validadas por el vendedor cuentan como comisionadas. */
+  validada: boolean;
 }
 
 export interface DatosCotejo {
@@ -123,20 +125,21 @@ export async function datosCotejo(ej: Ejecutor, idUsuario: number): Promise<Dato
     for (const x of f) pagos.push({ mes: h.mes, matricula: x.matricula, importe: x.importe, confirmada: (x.confianza ?? 0) >= 100 });
     guardadas.push({ id: h.id, mes: h.mes, nombreArchivo: h.nombreArchivo, creadaEn: h.creadaEn.toISOString(), filas: f.length });
   }
-  // Rejillas del formato nuevo: sus «vehículos que computan» (ya corregidos a mano si hizo falta) son coches cobrados ese mes.
+  // Rejillas del formato nuevo ya validadas: sus «vehículos que computan» (corregidos a mano si hizo falta) son coches cobrados ese mes.
   // Si ese mes también hay rejilla antigua con la misma matrícula, no se cuenta dos veces.
   const yaEn = new Set(pagos.map((p) => `${p.mes}|${normalizarMatricula(p.matricula)}`));
-  const nuevas = await ej.select({ id: rejillasEmpresa.id, mes: rejillasEmpresa.mes, lectura: rejillasEmpresa.lectura }).from(rejillasEmpresa).where(eq(rejillasEmpresa.idUsuario, idUsuario)).orderBy(desc(rejillasEmpresa.mes));
+  const nuevas = await ej.select({ id: rejillasEmpresa.id, mes: rejillasEmpresa.mes, lectura: rejillasEmpresa.lectura, validadaEn: rejillasEmpresa.validadaEn }).from(rejillasEmpresa).where(eq(rejillasEmpresa.idUsuario, idUsuario)).orderBy(desc(rejillasEmpresa.mes));
   const deEmpresa: RejillaEmpresaCotejo[] = [];
   for (const n of nuevas) {
     const lista = (n.lectura as { coches?: { matricula?: unknown }[] }).coches ?? [];
     const mats = lista.map((c) => (typeof c.matricula === "string" ? normalizarMatricula(c.matricula) : "")).filter(Boolean);
-    for (const m of mats) {
+    // Hasta que el vendedor no la valida (tras revisarla) sus coches no cuentan como comisionados
+    for (const m of n.validadaEn ? mats : []) {
       if (yaEn.has(`${n.mes}|${m}`)) continue;
       yaEn.add(`${n.mes}|${m}`);
       pagos.push({ mes: n.mes, matricula: m, importe: null, confirmada: true });
     }
-    deEmpresa.push({ id: n.id, mes: n.mes, coches: mats.length });
+    deEmpresa.push({ id: n.id, mes: n.mes, coches: mats.length, validada: n.validadaEn !== null });
   }
   return { coches, pagos, rejillas: guardadas, rejillasEmpresa: deEmpresa };
 }

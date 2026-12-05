@@ -14,6 +14,10 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.73.0 (05/12/2026)
+
+- Validar rejilla: primero se revisa y después la valida el vendedor. Al subirla queda «⏳ Por revisar» y sus coches **no cuentan como comisionados** en Pendientes de cobro, Mi mes ni Histórico hasta que se pulsa «✅ Validar rejilla» (solo se puede cuando no queda ninguna línea sin decidir; con líneas aparcadas pide confirmación). Estados: Por revisar · Aparcada · Revisada (falta validar) · Validada (con fecha). El botón de la lista pasa a «Revisar» («Ver» si ya está validada). Corregir lo leído o cambiar una decisión deja la rejilla otra vez sin validar. «Deshacer validación» la vuelve a dejar pendiente. Columna `validada_en` (migración 0097).
+
 ## Versión 1.72.0 (05/12/2026)
 
 - Validar rejilla a pantalla completa: resumen siempre arriba, la hoja escaneada a la izquierda y el cruce a la derecha, cada bloque como tabla con columnas definidas, buscador, orden por columna y «Columnas y vistas»:

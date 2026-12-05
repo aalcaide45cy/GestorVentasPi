@@ -339,12 +339,16 @@ export interface ValidacionLinea {
   nota: string;
   en: string;
 }
-export type EstadoRejilla = "pendiente" | "aparcada" | "validada";
+/**
+ * pendiente: hay líneas que no cuadran sin decidir · aparcada: alguna aparcada con nota · revisada: todo cuadra o está dado por bueno
+ * (falta que el vendedor la valide) · validada: el vendedor la ha validado (solo entonces sus coches cuentan como comisionados).
+ */
+export type EstadoRejilla = "pendiente" | "aparcada" | "revisada" | "validada";
 
-/** Una línea necesita decisión si no cuadra. La rejilla está validada cuando todas cuadran o están dadas por buenas. */
+/** Una línea necesita decisión si no cuadra. La rejilla queda revisada cuando todas cuadran o están dadas por buenas; validarla lo hace el vendedor. */
 export function estadoRejilla(lineas: LineaCruce[], validaciones: Record<string, ValidacionLinea>): { estado: EstadoRejilla; pendientes: number; aparcadas: number; problemas: number } {
   const problemas = lineas.filter((l) => l.estado !== "ok");
   const aparcadas = problemas.filter((l) => validaciones[l.clave]?.decision === "aparcado").length;
   const pendientes = problemas.filter((l) => !validaciones[l.clave]).length;
-  return { estado: pendientes > 0 ? "pendiente" : aparcadas > 0 ? "aparcada" : "validada", pendientes, aparcadas, problemas: problemas.length };
+  return { estado: pendientes > 0 ? "pendiente" : aparcadas > 0 ? "aparcada" : "revisada", pendientes, aparcadas, problemas: problemas.length };
 }

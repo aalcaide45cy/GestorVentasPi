@@ -680,6 +680,13 @@
       "when": 1795971391127,
       "tag": "0096_rejillas_empresa",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1795971392127,
+      "tag": "0097_rejilla_validada",
+      "breakpoints": true
     }
   ]
 }

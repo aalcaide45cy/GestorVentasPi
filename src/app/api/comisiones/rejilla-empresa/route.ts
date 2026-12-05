@@ -4,14 +4,14 @@ import { HttpError, requireSession } from "@/lib/auth/sesion";
 import { errorJson, leerIdQuery, leerJsonCrudo, manejar } from "@/lib/http";
 import { usuarioObjetivo } from "@/lib/servicios/alcance-comisiones";
 import { MAX_BYTES_OCR } from "@/lib/servicios/ocr";
-import { borrarRejillaEmpresa, corregirLectura, detalleRejillaEmpresa, listarRejillasEmpresa, pasarAdicionales, subirRejillaEmpresa, validarLinea } from "@/lib/servicios/rejilla-empresa";
+import { borrarRejillaEmpresa, corregirLectura, detalleRejillaEmpresa, listarRejillasEmpresa, pasarAdicionales, subirRejillaEmpresa, validarLinea, validarRejillaEmpresa } from "@/lib/servicios/rejilla-empresa";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 /**
  * Rejillas de la empresa del formato nuevo (escaneadas). GET sin id: la lista; con ?id=: el detalle con el cruce.
- * POST (cuerpo = el fichero): la lee por OCR y la guarda. PUT ?id=&accion=validar|corregir|adicionales. DELETE ?id=.
+ * POST (cuerpo = el fichero): la lee por OCR y la guarda. PUT ?id=&accion=validar (una línea)|validar-rejilla|corregir|adicionales. DELETE ?id=.
  */
 export const GET = manejar(async (req: Request) => {
   const u = await requireSession("no_invitado");
@@ -40,7 +40,10 @@ export const PUT = manejar(async (req: Request) => {
   const accion = new URL(req.url).searchParams.get("accion");
   if (accion === "validar") await validarLinea(db, usuario, id, await leerJsonCrudo(req));
   else if (accion === "corregir") await corregirLectura(db, usuario, id, await leerJsonCrudo(req));
-  else if (accion === "adicionales") return NextResponse.json({ success: true, data: await pasarAdicionales(db, usuario, id) });
+  else if (accion === "validar-rejilla") {
+    const cuerpo = await leerJsonCrudo(req);
+    await validarRejillaEmpresa(db, usuario, id, cuerpo.validada === true);
+  } else if (accion === "adicionales") return NextResponse.json({ success: true, data: await pasarAdicionales(db, usuario, id) });
   else return errorJson(400, "Acción no válida");
   return NextResponse.json({ success: true });
 });
