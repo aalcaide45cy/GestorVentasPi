@@ -14,6 +14,15 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.75.0 (05/12/2026)
+
+- **Validar rejilla admite los dos formatos y reconoce cuál es**: la nueva («Liquidación de comisiones», por conceptos) y la antigua («Resultado PROPIO», con «Nº FASA / MATRÍCULA» e importe por fila). Si el documento no es ninguna de las dos (por ejemplo, una nómina), avisa y no lo guarda.
+  - Antigua: matrículas e importe de cada fila con el lector de su cuadrícula y, si no lo saca, del texto de la línea de cada matrícula o de la línea «IMPORTE». Se coteja el importe de cada coche con la comisión del coche en la app y la suma total; sin plan de comisiones ese mes (meses anteriores a la app) se cotejan las matrículas con los coches que debían venir ese mes.
+  - Pantalla adaptada a cada formato (columnas Importe hoja / Importe app / Diferencia en la antigua; filtros «Importe distinto» e «Importe sin leer»), «Corregir lo leído» con matrícula e importe en la antigua.
+  - Las fotos del móvil se ponen derechas según sus datos EXIF y la orientación de cada cara se elige también por las filas leídas enteras.
+- Mi mes: cualquier rejilla, antigua o nueva, se sube en «Validar rejilla» (la subida antigua solo queda si había una a medias).
+- Pruebas nuevas del lector y del cruce de la rejilla antigua.
+
 ## Versión 1.74.0 (05/12/2026)
 
 - Cotejo › Mi mes: casillas para seleccionar coches (y «Seleccionar los visibles», con el filtro y la búsqueda aplicados) y acciones para cambiar su resultado a mano en ese mes: «🔴 No comisionado» (manda sobre la rejilla aunque los traiga), «🟢 Comisionado» y «↩ Como diga la rejilla» (quita la marca). Usa las mismas marcas que el «Comisionado» del expediente (estado «pendiente» = no comisionado a mano). Prueba nueva en el cotejo.

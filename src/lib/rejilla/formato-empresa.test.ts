@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cruzarRejilla, estadoRejilla, eurosDeTexto, leerRejillaEmpresa, type DatosApp } from "./formato-empresa";
+import { cruzarRejilla, esFormatoAntiguo, esFormatoNuevo, estadoRejilla, eurosDeTexto, importeDeFilaAntigua, importesDeLineasAntiguas, lecturaAntigua, leerRejillaEmpresa, type DatosApp } from "./formato-empresa";
 
 /** Líneas tal como las devuelve el OCR de la rejilla escaneada de octubre de 2026 (nombres y matrículas cambiados). */
 const OCTUBRE = [
@@ -111,7 +111,7 @@ describe("lectura de la rejilla de la empresa (formato nuevo)", () => {
 describe("cruce con la app", () => {
   const hoja = leerRejillaEmpresa(OCTUBRE);
   const app = (): DatosApp => ({
-    coches: hoja.coches.map((c, i) => ({ idExpediente: i + 1, matricula: c.matricula, marca: c.marcaModelo.split(" ")[0], cliente: c.cliente, vehiculo: c.marcaModelo, financiado: c.financiado ?? true })),
+    coches: hoja.coches.map((c, i) => ({ idExpediente: i + 1, matricula: c.matricula, marca: c.marcaModelo.split(" ")[0], cliente: c.cliente, vehiculo: c.marcaModelo, financiado: c.financiado ?? true, importeCoche: 0 })),
     conceptos: {
       volumen_renault: { unidades: 2, importe: 16000 },
       volumen_dacia: { unidades: 12, importe: 36000 },
@@ -136,7 +136,7 @@ describe("cruce con la app", () => {
 
   it("un coche de la app que no está en la hoja sale el primero; uno de la hoja que no está en la app también se marca", () => {
     const a = app();
-    a.coches.push({ idExpediente: 99, matricula: "9999ZZZ", marca: "Dacia", cliente: "OTRO", vehiculo: "Dacia Sandero", financiado: false });
+    a.coches.push({ idExpediente: 99, matricula: "9999ZZZ", marca: "Dacia", cliente: "OTRO", vehiculo: "Dacia Sandero", financiado: false, importeCoche: 0 });
     a.coches = a.coches.filter((c) => c.matricula !== "1005BBH");
     const l = cruzarRejilla(hoja, a);
     expect(l[0]).toMatchObject({ clave: "coche:9999ZZZ", estado: "falta_en_hoja" });
@@ -153,5 +153,55 @@ describe("cruce con la app", () => {
     const en = "2026-12-04T10:00:00Z";
     expect(estadoRejilla(l, { "concepto:acciones": { decision: "aparcado", nota: "Falta calidad", en }, total: { decision: "aparcado", nota: "", en } }).estado).toBe("aparcada");
     expect(estadoRejilla(l, { "concepto:acciones": { decision: "correcto", nota: "", en }, total: { decision: "correcto", nota: "", en } }).estado).toBe("revisada");
+  });
+});
+
+describe("rejilla antigua («Resultado PROPIO»)", () => {
+  const lineas = ["Resultado PROPIO  Alfonso ALCAIDE", "N° FASA / MATRICULA 6698NSJ 7191NSK 7666NSG 7243NSH", "IMPORTE 60,00 60,00 20,00 20,00"];
+  it("saca los importes de la línea IMPORTE si el lector de la cuadrícula no los lee", () => {
+    expect(importesDeLineasAntiguas(["CONTRATOS SERVICIO IMPORTE 60,00 60,00 20,00 20,00  RENAULT MÁSTER"], 4)).toEqual([6000, 6000, 2000, 2000]);
+    expect(importesDeLineasAntiguas(["IMPORTE 60,00"], 4)).toBeNull();
+  });
+  it("saca el importe de la línea de cada matrícula", () => {
+    const l = ["1  6698NSJ  VNR  60,00  60,00  4  2", "7666 NSG  VND  20,00  20,00  PENETRACION PART", "7243NSH VND 20,00 RIV RENAULT 6,07%"];
+    expect(importeDeFilaAntigua(l, "6698NSJ")).toBe(6000);
+    expect(importeDeFilaAntigua(l, "7666NSG")).toBe(2000);
+    expect(importeDeFilaAntigua(l, "7243NSH")).toBe(2000);
+    expect(importeDeFilaAntigua(l, "1111BBB")).toBeNull();
+  });
+  it("se distingue de la nueva", () => {
+    expect(esFormatoAntiguo(lineas)).toBe(true);
+    expect(esFormatoAntiguo(OCTUBRE)).toBe(false);
+    expect(esFormatoNuevo(OCTUBRE)).toBe(true);
+    expect(esFormatoNuevo(lineas)).toBe(false);
+    // Un documento que no es rejilla (una nómina) no es de ningún formato
+    const nomina = ["EMPRESA DOMICILIO", "Salario Base 1.292,16", "LIQUIDO A PERCIBIR 1.781,51"];
+    expect(esFormatoAntiguo(nomina) || esFormatoNuevo(nomina)).toBe(false);
+  });
+  it("coteja el importe de cada coche y la suma", () => {
+    const hoja = lecturaAntigua("2026-09", [
+      { matricula: "6698NSJ", importe: 6000 },
+      { matricula: "7191NSK", importe: 6000 },
+      { matricula: "7666NSG", importe: 2000 },
+    ]);
+    expect(hoja.total).toBe(14000);
+    const app: DatosApp = {
+      coches: [
+        { idExpediente: 1, matricula: "6698NSJ", marca: "Renault", cliente: "A", vehiculo: "Renault Clio", financiado: true, importeCoche: 6000 },
+        { idExpediente: 2, matricula: "7191NSK", marca: "Renault", cliente: "B", vehiculo: "Renault Clio", financiado: true, importeCoche: 8000 },
+        { idExpediente: 3, matricula: "7243NSH", marca: "Dacia", cliente: "C", vehiculo: "Dacia Sandero", financiado: false, importeCoche: 2000 },
+      ],
+      conceptos: Object.fromEntries(["volumen_renault", "volumen_dacia", "vo", "preference", "plus_dacia", "otras_financieras", "servicios", "acciones", "regularizacion", "otros"].map((k) => [k, { unidades: null, importe: 0 }])) as DatosApp["conceptos"],
+      realizacion: { renault: 2, dacia: 1, vo: 0, financiadas: 2, ventasBase: 3, tiTotal: 667, escalon: 0 },
+      total: 16000,
+    };
+    const l = cruzarRejilla(hoja, app);
+    expect(l.find((x) => x.clave === "coche:7243NSH")?.estado).toBe("falta_en_hoja");
+    expect(l.find((x) => x.clave === "coche:7666NSG")?.estado).toBe("falta_en_app");
+    expect(l.find((x) => x.clave === "coche:7191NSK")).toMatchObject({ estado: "distinto", diferencia: -2000 });
+    expect(l.find((x) => x.clave === "coche:6698NSJ")?.estado).toBe("ok");
+    expect(l.find((x) => x.clave === "total")).toMatchObject({ estado: "distinto", diferencia: 14000 - 16000 });
+    // La antigua no tiene conceptos ni realización
+    expect(l.some((x) => x.bloque === "importes" || x.bloque === "realizacion")).toBe(false);
   });
 });

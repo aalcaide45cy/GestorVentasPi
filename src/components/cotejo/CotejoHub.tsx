@@ -26,7 +26,7 @@ interface Props {
 }
 
 const PESTANAS = [
-  { id: "validar", icono: "🧾", titulo: "Validar rejilla", ayuda: "Rejilla del formato nuevo (desde octubre de 2026), escaneada: la app la lee, la cruza con tu liquidación (coches, importes por concepto y adicionales) y te enseña la hoja al lado. Cada línea que no cuadra la das por buena o la aparcas con una nota." },
+  { id: "validar", icono: "🧾", titulo: "Validar rejilla", ayuda: "Sube aquí la rejilla escaneada, la antigua («Resultado PROPIO») o la nueva (desde octubre de 2026): la app reconoce cuál es, la lee, la cruza con tu liquidación y te enseña la hoja al lado. Revisas lo que no cuadra y, cuando esté bien, la validas: solo entonces sus coches cuentan como cobrados." },
   { id: "pendientes", icono: "🔴", titulo: "Pendientes de cobro", ayuda: "Qué coches siguen sin cobrar. Un coche está cobrado cuando su matrícula sale en alguna rejilla guardada. Aquí puedes marcar «No se cobra» los que nunca van a venir." },
   { id: "mes", icono: "📅", titulo: "Mi mes", ayuda: "Elige un mes: ves sus coches, subes la rejilla de la empresa (PDF o foto) y la app te dice cuáles te han pagado, todo en la misma vista. También puedes marcarlos a mano con la hoja delante." },
   { id: "historico", icono: "📚", titulo: "Histórico", ayuda: "Todas las matrículas de tus expedientes frente a todas las leídas de las rejillas guardadas, con un color por fila: lo que coincide, lo que no figura en ninguna rejilla y lo que está en una rejilla sin expediente." },

@@ -41,8 +41,6 @@ interface Props {
   irAValidar?: () => void;
 }
 
-/** Desde este mes la empresa usa la liquidación del formato nuevo, que se sube y valida en «Validar rejilla». */
-const PRIMER_MES_FORMATO_NUEVO = "2026-10";
 
 const COLORES: Record<EstadoCotejo, { texto: string; fondo: string; borde: string; icono: string }> = {
   pagado: { texto: "Comisionado", fondo: "rgba(34, 197, 94, 0.14)", borde: "#22c55e", icono: "🟢" },
@@ -178,11 +176,12 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
   const sinFecha = useMemo(() => filasSinMes(filasVisibles), [filasVisibles]);
   const hayRejilla = mesesConRejilla.has(mes) || mesesEnBorrador.has(mes);
   const empresaMes = (datos.rejillasEmpresa ?? []).find((r) => r.mes === mes);
-  const formatoNuevo = mes >= PRIMER_MES_FORMATO_NUEVO;
   const rejillaMes = datos.rejillas.find((r) => r.mes === mes);
   const borradorMes = borradores.find((b) => b.mes === mes);
   const otrosBorradores = borradores.filter((b) => b.mes !== mes);
   const hojasEnCurso = hojas.filter((h) => h.estado === "en_cola" || h.estado === "leyendo").length;
+  // Todas las rejillas (antiguas y nuevas) se suben y validan en «Validar rejilla»; aquí solo queda la subida antigua si hay una a medias
+  const subidaAntigua = !!borradorMes || !!rejillaMes || hojasEnCurso > 0;
 
   /** Resuelve una lectura dudosa de la rejilla ya guardada: se corrige la matrícula o se confirma que estaba bien leída. */
   const resolver = async (f: FilaCotejo, accion: "corregir" | "confirmar") => {
@@ -492,7 +491,7 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
         >
           <h3 style={{ margin: 0, fontSize: "1.02rem" }}>📄 Rejilla de {nombreMes(mes)}</h3>
           {/* Los tres pasos, con el que toca ahora resaltado */}
-{(!formatoNuevo || borradorMes || rejillaMes || hojasEnCurso > 0) && (
+{subidaAntigua && (
           <ol style={{ display: "flex", gap: "6px", flexWrap: "wrap", listStyle: "none", margin: 0, padding: 0, fontSize: "0.78rem" }}>
             {["Sube la hoja", "Revisa lo leído", "Guarda la rejilla"].map((texto, k) => {
               // paso 1: subir; 2: se está leyendo o hay un borrador que revisar; 4: ya guardada
@@ -606,21 +605,19 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
                 </button>
               )}
             </div>
-          ) : formatoNuevo ? (
+          ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <div style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }}>Desde octubre de 2026 la rejilla es del formato nuevo (liquidación por conceptos): súbela en «Validar rejilla» y sus matrículas contarán aquí como cobradas.</div>
+              <div style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }}>Todavía no has subido la rejilla de este mes. Súbela en «Validar rejilla», sea la antigua («Resultado PROPIO») o la nueva: la app reconoce cuál es. Cuando la valides, sus matrículas contarán aquí como cobradas.</div>
               {irAValidar && (
                 <button type="button" className="btn btn-primary" style={{ padding: "4px 10px", alignSelf: "flex-start" }} onClick={irAValidar}>
                   🧾 Ir a «Validar rejilla»
                 </button>
               )}
             </div>
-          ) : (
-            <div style={{ color: "var(--text-secondary)", fontSize: "0.88rem" }}>Todavía no has subido la rejilla de este mes: sin ella la app no puede decirte qué coches no te han pagado.</div>
           )}
 
           {/* Subida de la rejilla antigua (solo matrículas); en los meses del formato nuevo se usa «Validar rejilla» */}
-          {(!formatoNuevo || borradorMes || rejillaMes || hojasEnCurso > 0) && (
+          {subidaAntigua && (
             <>
           <label className="btn btn-primary" style={{ cursor: "pointer", textAlign: "center", justifyContent: "center" }}>
             {hojasEnCurso > 0 ? `📄 Subir más hojas (${hojasEnCurso} en lectura)` : borradorMes || rejillaMes ? "📄 Subir otra hoja (PDF o foto)" : `📄 Subir la rejilla de ${mesCorto(mes)} (PDF o foto)`}

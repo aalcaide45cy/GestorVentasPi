@@ -4,12 +4,15 @@ import { z } from "zod";
 import type { Ejecutor } from "@/db";
 import { clientes, expedientes, marcas, modelos, rejillaEmpresaPaginas, rejillasEmpresa } from "@/db/schema";
 import { HttpError } from "@/lib/auth/sesion";
-import { CONCEPTOS_EMPRESA, cruzarRejilla, estadoRejilla, leerRejillaEmpresa, type ClaveConcepto, type DatosApp, type EstadoRejilla, type LecturaEmpresa, type LineaCruce, type ValidacionLinea } from "@/lib/rejilla/formato-empresa";
+import { CONCEPTOS_EMPRESA, cruzarRejilla, esFormatoAntiguo, esFormatoNuevo, estadoRejilla, importeDeFilaAntigua, importesDeLineasAntiguas, lecturaAntigua, leerRejillaEmpresa, type ClaveConcepto, type DatosApp, type EstadoRejilla, type LecturaEmpresa, type LineaCruce, type ValidacionLinea } from "@/lib/rejilla/formato-empresa";
 import { crearConceptoMes, listarConceptosMes } from "./conceptos-mes";
-import { avisarCochesQueFaltan } from "./cotejo";
+import { esAnulado } from "@/lib/anulados";
+import { mesesEsperados } from "@/lib/cotejo-pagos";
+import { avisarCochesQueFaltan, datosCotejo } from "./cotejo";
 import { calcularVendedorMes } from "./liquidaciones";
 import { MAX_BYTES_OCR, enCola, imagenesDePdf, ocrImagenes, tipoDeFichero } from "./ocr";
 import { cargarAjustesOcr } from "./ocr-ajustes";
+import { leerMatriculasDeImagen } from "./ocr-rejilla";
 
 /**
  * Rejilla de la empresa del formato nuevo, escaneada: se lee por OCR (girando cada cara hasta dejarla derecha), se guarda con el
@@ -21,18 +24,22 @@ import { cargarAjustesOcr } from "./ocr-ajustes";
 /** Cuántas líneas tienen pinta de ser de la rejilla leídas en el sentido correcto (empiezan por una etiqueta conocida). */
 function puntuacion(lineas: string[]): number {
   const re = /^[\W_iIl¡!]*(\d{4}\s?[BCDFGHJKLMNPRSTVWXYZ]{3}\b|VN\s+(Renault|Dacia)|[ABCD]\s*[•·.:]|Tabla\s+volumen|TOTAL\s+A|Calidad|Acci[oó]n|Concepto|Matr[ií]cula|\d\.\s+[A-ZÁÉÍÓÚ]|Mes\s+de|Financiadas|Ventas\s+base|TI\s+total|Comercial|Centro)/i;
-  return lineas.filter((l) => re.test(l)).length;
+  // Leída en el sentido correcto, las filas de las tablas salen enteras: varias cantidades (o matrículas) en la misma línea
+  const filasEnteras = lineas.filter((l) => (l.match(/\d+,\d{2}/g) ?? []).length >= 2 || (l.match(/\d{4}\s?[BCDFGHJKLMNPRSTVWXYZ]{3}\b/g) ?? []).length >= 2).length;
+  return lineas.filter((l) => re.test(l)).length + 2 * filasEnteras;
 }
 
 /** Lee una cara: prueba los cuatro giros y se queda con el que mejor lee. Devuelve la imagen ya derecha y sus líneas. */
-async function leerCara(img: Buffer): Promise<{ imagen: Buffer; lineas: string[] }> {
+async function leerCara(original: Buffer): Promise<{ imagen: Buffer; lineas: string[] }> {
+  // Las fotos del móvil traen el giro en los datos EXIF: primero se aplica, para que «0°» sea la foto tal como se ve
+  const img = await sharp(original, { failOn: "none" }).rotate().png().toBuffer();
   let mejor: { imagen: Buffer; lineas: string[]; puntos: number } | null = null;
   for (const giro of [0, 270, 90, 180]) {
     const imagen = giro === 0 ? img : await sharp(img, { failOn: "none" }).rotate(giro).png().toBuffer();
     const lineas = (await ocrImagenes([imagen], { columnas: true, motorElegido: true })).map((l) => l.texto);
     const puntos = puntuacion(lineas);
     if (!mejor || puntos > mejor.puntos) mejor = { imagen, lineas, puntos };
-    if (puntos >= 8) break;
+    if (puntos >= 12) break;
   }
   if (!mejor) throw new HttpError(500, "No se ha podido leer la página.");
   return mejor;
@@ -48,7 +55,27 @@ async function leerFichero(datos: Buffer): Promise<{ lectura: LecturaEmpresa; pa
     const imagenes = tipo === "pdf" ? (await imagenesDePdf(datos)).imagenes : [datos];
     const caras: { imagen: Buffer; lineas: string[] }[] = [];
     for (const img of imagenes.slice(0, 6)) caras.push(await leerCara(img));
-    const lectura = leerRejillaEmpresa(caras.flatMap((c) => c.lineas));
+    const lineas = caras.flatMap((c) => c.lineas);
+    let lectura: LecturaEmpresa;
+    if (esFormatoAntiguo(lineas)) {
+      // Rejilla antigua («Resultado PROPIO»): matrículas e importe de cada fila con el lector de su cuadrícula, celda a celda
+      const filas: { matricula: string; importe: number | null }[] = [];
+      let mes: string | null = null;
+      for (const img of imagenes.slice(0, 6)) {
+        const h = await leerMatriculasDeImagen(img);
+        mes = mes ?? h.mes ?? null;
+        for (const m of h.matriculas) if (m.matricula.trim()) filas.push({ matricula: m.matricula, importe: m.importe ?? null });
+      }
+      // Si el lector de la cuadrícula no ha sacado el importe de una fila, se busca en el texto: primero en la línea de su matrícula y,
+      // si ninguno sale así, en la línea «IMPORTE» (mismo orden que las matrículas)
+      for (const f of filas) if (f.importe === null) f.importe = importeDeFilaAntigua(lineas, f.matricula);
+      if (filas.length > 0 && filas.every((f) => f.importe === null)) {
+        const delTexto = importesDeLineasAntiguas(lineas, filas.length);
+        if (delTexto) delTexto.forEach((v, i) => (filas[i].importe = v));
+      }
+      lectura = lecturaAntigua(mes, filas);
+    } else if (esFormatoNuevo(lineas)) lectura = leerRejillaEmpresa(lineas);
+    else throw new HttpError(422, "Este documento no parece una rejilla de comisiones (ni la antigua «Resultado PROPIO» ni la nueva «Liquidación de comisiones»). Comprueba que has subido el archivo correcto.");
     const paginas = await Promise.all(caras.map((c) => sharp(c.imagen, { failOn: "none" }).resize({ width: 2000, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()));
     return { lectura, paginas };
   }, 5 * 60_000);
@@ -56,9 +83,22 @@ async function leerFichero(datos: Buffer): Promise<{ lectura: LecturaEmpresa; pa
 
 /* ---------------- Lo que calcula la app ---------------- */
 
-export async function datosAppDelMes(ej: Ejecutor, idUsuario: number, mes: string): Promise<DatosApp | null> {
+/**
+ * Sin plan de comisiones ese mes (rejillas antiguas de meses anteriores a la app) no hay importes que comparar, pero sí se pueden cotejar
+ * las matrículas: los coches que debían venir en la rejilla de ese mes según sus fechas (como en «Mi mes»).
+ */
+async function cochesEsperadosSinPlan(ej: Ejecutor, idUsuario: number, mes: string): Promise<DatosApp> {
+  const d = await datosCotejo(ej, idUsuario);
+  const coches = d.coches
+    .filter((c) => c.id_expediente !== null && !c.deshabilitado && !esAnulado(c.estado) && !c.no_se_cobra && mesesEsperados(c).includes(mes))
+    .map((c) => ({ idExpediente: c.id_expediente as number, matricula: c.matricula || null, marca: c.marca || null, cliente: c.cliente || "Sin cliente", vehiculo: [c.marca, c.modelo].filter(Boolean).join(" ") || "sin modelo", financiado: false, importeCoche: null }));
+  const conceptos = Object.fromEntries(CONCEPTOS_EMPRESA.map((c) => [c.clave, { unidades: null, importe: 0 }])) as DatosApp["conceptos"];
+  return { coches, conceptos, realizacion: { renault: 0, dacia: 0, vo: 0, financiadas: 0, ventasBase: 0, tiTotal: null, escalon: 0 }, total: 0 };
+}
+
+export async function datosAppDelMes(ej: Ejecutor, idUsuario: number, mes: string, sinPlanSoloCoches = false): Promise<DatosApp | null> {
   const r = await calcularVendedorMes(ej, idUsuario, mes);
-  if (!r || r.idPlan === null) return null;
+  if (!r || r.idPlan === null) return sinPlanSoloCoches ? cochesEsperadosSinPlan(ej, idUsuario, mes) : null;
   const ids = r.lineas.map((l) => l.idExpediente);
   const info = ids.length
     ? await ej
@@ -72,6 +112,7 @@ export async function datosAppDelMes(ej: Ejecutor, idUsuario: number, mes: strin
   const de = new Map(info.map((i) => [i.id, i]));
   const financiado = new Map(r.tasaCoches.map((t) => [t.idExpediente, t.financiado]));
   const esDe = (id: number, re: RegExp) => re.test(de.get(id)?.marca ?? "");
+  const importeCoche = (l: (typeof r.lineas)[number]) => l.conceptos.filter((c) => c.concepto === "coche_vn" || c.concepto === "vo").reduce((t, c) => t + c.importe, 0);
   const conceptos = Object.fromEntries(CONCEPTOS_EMPRESA.map((c) => [c.clave, { unidades: c.porUnidad ? 0 : null, importe: 0 }])) as Record<ClaveConcepto, { unidades: number | null; importe: number }>;
   const sumar = (clave: ClaveConcepto, importe: number, unidad = false) => {
     conceptos[clave].importe += importe;
@@ -84,7 +125,7 @@ export async function datosAppDelMes(ej: Ejecutor, idUsuario: number, mes: strin
   for (const l of r.lineas) {
     const i = de.get(l.idExpediente);
     if (l.cuenta) {
-      coches.push({ idExpediente: l.idExpediente, matricula: i?.matricula ?? null, marca: i?.marca ?? null, cliente: i?.cliente?.trim() || "Sin cliente", vehiculo: [i?.marca, i?.modelo].filter(Boolean).join(" ") || "sin modelo", financiado: financiado.get(l.idExpediente) ?? false });
+      coches.push({ idExpediente: l.idExpediente, matricula: i?.matricula ?? null, marca: i?.marca ?? null, cliente: i?.cliente?.trim() || "Sin cliente", vehiculo: [i?.marca, i?.modelo].filter(Boolean).join(" ") || "sin modelo", financiado: financiado.get(l.idExpediente) ?? false, importeCoche: importeCoche(l) });
       if (l.clase === "VO") vo++;
       else if (esDe(l.idExpediente, /renault/i)) renault++;
       else if (esDe(l.idExpediente, /dacia/i)) dacia++;
@@ -171,13 +212,15 @@ const columnas = {
 
 async function cruce(ej: Ejecutor, f: FilaRejilla): Promise<{ resumen: ResumenRejillaEmpresa; lineas: LineaCruce[] }> {
   const lectura = f.lectura as LecturaEmpresa;
-  const app = await datosAppDelMes(ej, f.idUsuario, f.mes);
+  const app = await datosAppDelMes(ej, f.idUsuario, f.mes, lectura.formato === "antiguo");
   const base = { id: f.id, mes: f.mes, nombreArchivo: f.nombreArchivo, totalHoja: lectura.total, actualizadaEn: f.actualizadaEn.toISOString(), validadaEn: f.validadaEn ? f.validadaEn.toISOString() : null };
   if (!app) return { resumen: { ...base, estado: f.validadaEn ? "validada" : "sin_plan", pendientes: 0, aparcadas: 0, problemas: 0, totalApp: null }, lineas: [] };
   const lineas = cruzarRejilla(lectura, app);
   const e = estadoRejilla(lineas, f.validaciones);
   // La validación la hace el vendedor: mientras no la valide, como mucho está «revisada»
-  return { resumen: { ...base, ...e, estado: f.validadaEn ? "validada" : e.estado, totalApp: app.total }, lineas };
+  // En la antigua se compara la suma de la comisión de los coches (y sin plan ese mes la app no tiene importes)
+  const totalApp = lectura.formato === "antiguo" ? (app.coches.some((c) => c.importeCoche === null) ? null : app.coches.reduce((t, c) => t + (c.importeCoche ?? 0), 0)) : app.total;
+  return { resumen: { ...base, ...e, estado: f.validadaEn ? "validada" : e.estado, totalApp }, lineas };
 }
 
 export async function listarRejillasEmpresa(ej: Ejecutor, idUsuario: number): Promise<ResumenRejillaEmpresa[]> {
@@ -239,6 +282,7 @@ export async function validarLinea(ej: Ejecutor, idUsuario: number, id: number, 
 
 const centimos = z.number().int().min(-100_000_000).max(100_000_000).nullable();
 const esquemaLectura = z.object({
+  formato: z.enum(["nuevo", "antiguo"]).optional(),
   mes: z.string().regex(mesRe).nullable(),
   comercial: z.string().max(200).nullable(),
   realizacion: z.object({
@@ -262,6 +306,7 @@ const esquemaLectura = z.object({
         fecha: z.string().max(20).nullable(),
         cliente: z.string().max(200),
         financiado: z.boolean().nullable(),
+        importe: centimos.optional(),
       }),
     )
     .max(300),

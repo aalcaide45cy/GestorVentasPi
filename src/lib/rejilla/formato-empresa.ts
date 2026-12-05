@@ -41,6 +41,8 @@ export interface CocheLeido {
   cliente: string;
   /** Columna «Financiado MFS»: true (SI), false (NO) o null si no se ha podido leer. */
   financiado: boolean | null;
+  /** Solo en la rejilla antigua: importe de la fila (comisión del coche), en céntimos. */
+  importe?: number | null;
 }
 
 export interface AccionLeida {
@@ -48,7 +50,12 @@ export interface AccionLeida {
   importe: number | null;
 }
 
+/** nuevo: «Liquidación de comisiones» por conceptos (desde octubre de 2026) · antiguo: «Resultado PROPIO», un importe por coche. */
+export type FormatoRejilla = "nuevo" | "antiguo";
+
 export interface LecturaEmpresa {
+  /** Sin valor en lo guardado antes de admitir la rejilla antigua: es la nueva. */
+  formato?: FormatoRejilla;
   mes: string | null;
   comercial: string | null;
   realizacion: {
@@ -147,6 +154,75 @@ function leerCoche(linea: string): CocheLeido | null {
   };
 }
 
+/** ¿Es la rejilla nueva? Lleva su título o, al menos, varios de sus conceptos o la lista de vehículos que computan. */
+export function esFormatoNuevo(lineas: string[]): boolean {
+  const texto = lineas.join(" ");
+  if (/liquidaci[oó]n\s+de\s+comisiones|veh[ií]culos\s+que\s+computan/i.test(texto)) return true;
+  return CONCEPTOS_EMPRESA.filter((c) => c.patron.test(texto)).length >= 3;
+}
+
+/** ¿Es la rejilla antigua («Resultado PROPIO», con la columna «Nº FASA / MATRÍCULA» e importe por coche)? */
+export function esFormatoAntiguo(lineas: string[]): boolean {
+  const texto = lineas.join(" ");
+  if (/liquidaci[oó]n\s+de\s+comisiones|veh[ií]culos\s+que\s+computan|tabla\s+volumen/i.test(texto)) return false;
+  return /resultado\s+propio|fasa\s*\/\s*matr[ií]cula/i.test(texto);
+}
+
+/**
+ * Importe de una fila de la rejilla antigua leído del texto: la línea de la matrícula trae «6698NSJ VNR 60,00 60,00» (objetivo propio e
+ * importe). Se toma el segundo importe tras la matrícula (o el único si solo hay uno).
+ */
+export function importeDeFilaAntigua(lineas: string[], matricula: string): number | null {
+  const mat = normalizarMatricula(matricula);
+  if (!mat) return null;
+  for (const l of lineas) {
+    const sinEspacios = l.toUpperCase().replace(/\s+/g, "");
+    const i = sinEspacios.indexOf(mat);
+    if (i < 0) continue;
+    // Texto que sigue a la matrícula en la línea original
+    const m = l.toUpperCase().match(new RegExp(`${mat.slice(0, 4)}\\s?${mat.slice(4)}(.*)$`));
+    const resto = m ? m[1] : "";
+    const v = [...resto.matchAll(/(?<![\d,.])(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})(?![\d%])/g)].map((x) => Number(x[1].replace(/\./g, "")) * 100 + Number(x[2]));
+    if (v.length >= 2) return v[1];
+    if (v.length === 1) return v[0];
+  }
+  return null;
+}
+
+/**
+ * Importes de las filas de la rejilla antigua leídos del texto de la hoja (respaldo cuando el lector de la cuadrícula no los saca):
+ * la columna «IMPORTE» sale como una línea «IMPORTE 60,00 60,00 20,00 20,00», en el mismo orden que las matrículas.
+ */
+export function importesDeLineasAntiguas(lineas: string[], n: number): (number | null)[] | null {
+  if (n === 0) return null;
+  const importes = (t: string) => [...t.matchAll(/(?<![\d,.])(\d{1,3}(?:\.\d{3})*|\d+),(\d{2})(?![\d%])/g)].map((m) => Number(m[1].replace(/\./g, "")) * 100 + Number(m[2]));
+  for (const re of [/\bIMPORTE\b(.*)$/i, /OBJETIVO\s+PROPIO\b(.*)$/i]) {
+    for (const l of lineas) {
+      const m = l.match(re);
+      if (!m) continue;
+      const v = importes(m[1]);
+      if (v.length >= n) return v.slice(0, n);
+    }
+  }
+  return null;
+}
+
+/** Lectura de la rejilla antigua a partir de sus matrículas con el importe de cada fila. */
+export function lecturaAntigua(mes: string | null, filas: { matricula: string; importe: number | null }[]): LecturaEmpresa {
+  const coches: CocheLeido[] = filas.map((f) => ({ matricula: normalizarMatricula(f.matricula), clase: null, marcaModelo: "", fecha: null, cliente: "", financiado: null, importe: f.importe }));
+  const conImporte = coches.filter((c) => c.importe !== null && c.importe !== undefined);
+  return {
+    formato: "antiguo",
+    mes,
+    comercial: null,
+    realizacion: { renault: null, dacia: null, vo: null, financiadas: null, ventasBase: null, tiTotal: null, escalon: null },
+    conceptos: CONCEPTOS_EMPRESA.map((d) => ({ clave: d.clave, unidades: null, porUnidad: null, importe: null })),
+    acciones: [],
+    total: conImporte.length ? conImporte.reduce((s, c) => s + (c.importe ?? 0), 0) : null,
+    coches,
+  };
+}
+
 /** Interpreta las líneas leídas de las dos caras de la rejilla (en orden: primero la cara 1, después la 2). */
 export function leerRejillaEmpresa(lineas: string[]): LecturaEmpresa {
   const limpias = lineas.map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -172,6 +248,7 @@ export function leerRejillaEmpresa(lineas: string[]): LecturaEmpresa {
   const esc = primero(limpias, /escal[oó]n\s+aplicado\W*(X\s*(?:[+\-−–]\s*\d)?)/i);
   const totalLinea = limpias.find((l) => /total\s+a\s+percibir/i.test(l));
   return {
+    formato: "nuevo",
     mes: mesDeRejilla(limpias),
     comercial: primero(limpias, /^comercial\s+(.+?)\s{0,2}(?:N[°º.]\s*comercial|$)/i)?.trim() ?? null,
     realizacion: {
@@ -196,7 +273,8 @@ export function leerRejillaEmpresa(lineas: string[]): LecturaEmpresa {
 
 /** Lo que calcula la app para ese vendedor y mes, ya resumido por coche y por concepto. */
 export interface DatosApp {
-  coches: { idExpediente: number; matricula: string | null; marca: string | null; cliente: string; vehiculo: string; financiado: boolean }[];
+  /** `importeCoche`: comisión del coche (sin financiación ni bonus), para cotejarla con la rejilla antigua. */
+  coches: { idExpediente: number; matricula: string | null; marca: string | null; cliente: string; vehiculo: string; financiado: boolean; importeCoche: number | null }[];
   conceptos: Record<ClaveConcepto, { unidades: number | null; importe: number }>;
   realizacion: { renault: number; dacia: number; vo: number; financiadas: number; ventasBase: number; tiTotal: number | null; escalon: number };
   total: number;
@@ -231,6 +309,9 @@ export interface CocheCruce {
   fechaHoja: string | null;
   financiadoHoja: boolean | null;
   financiadoApp: boolean | null;
+  /** Rejilla antigua: importe del coche en la hoja y comisión del coche en la app (céntimos). */
+  importeHoja?: number | null;
+  importeApp?: number | null;
 }
 
 const eur = (c: number | null): string => (c === null ? "sin leer" : euros(c));
@@ -250,6 +331,7 @@ const BLOQUE_DE: Record<ClaveConcepto, Bloque> = {
 /** Cruza lo leído de la hoja con lo que calcula la app. Primero los coches (lo más importante), después importes, adicionales y realización. */
 export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[] {
   const res: LineaCruce[] = [];
+  const antigua = hoja.formato === "antiguo";
   const appPorMat = new Map(app.coches.filter((c) => c.matricula).map((c) => [normalizarMatricula(c.matricula ?? ""), c]));
   const hojaPorMat = new Map(hoja.coches.map((c) => [c.matricula, c]));
 
@@ -265,7 +347,7 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
       app: `${c.vehiculo}${c.financiado ? " · financiado" : ""}`,
       estado: "falta_en_hoja",
       idExpediente: c.idExpediente,
-      coche: { matricula: c.matricula ?? "", clienteHoja: null, clienteApp: c.cliente, vehiculoHoja: null, vehiculoApp: c.vehiculo, fechaHoja: null, financiadoHoja: null, financiadoApp: c.financiado },
+      coche: { matricula: c.matricula ?? "", clienteHoja: null, clienteApp: c.cliente, vehiculoHoja: null, vehiculoApp: c.vehiculo, fechaHoja: null, financiadoHoja: null, financiadoApp: c.financiado, importeHoja: null, importeApp: c.importeCoche },
     });
   }
   for (const h of hoja.coches) {
@@ -275,10 +357,30 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
         clave: `coche:${h.matricula}`,
         bloque: "coches",
         titulo: `${h.matricula} · ${h.cliente || "sin cliente"}`,
-        hoja: `${h.marcaModelo}${h.financiado === null ? "" : h.financiado ? " · financiado SI" : " · financiado NO"}`,
         app: "No cuenta en la app este mes",
         estado: "falta_en_app",
-        coche: { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: null, vehiculoHoja: h.marcaModelo || null, vehiculoApp: null, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: null },
+        hoja: antigua ? `Importe ${eur(h.importe ?? null)}` : `${h.marcaModelo}${h.financiado === null ? "" : h.financiado ? " · financiado SI" : " · financiado NO"}`,
+        coche: { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: null, vehiculoHoja: h.marcaModelo || null, vehiculoApp: null, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: null, importeHoja: h.importe ?? null, importeApp: null },
+      });
+      continue;
+    }
+    const coche = { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: a.cliente, vehiculoHoja: h.marcaModelo || null, vehiculoApp: a.vehiculo, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: a.financiado, importeHoja: h.importe ?? null, importeApp: a.importeCoche };
+    if (antigua) {
+      // Rejilla antigua: se coteja el importe de cada coche con la comisión del coche en la app
+      const hImp = h.importe ?? null;
+      // Sin plan de comisiones ese mes la app no sabe la comisión del coche: solo se cotejan las matrículas
+      const distinto = hImp !== null && a.importeCoche !== null && hImp !== a.importeCoche;
+      res.push({
+        clave: `coche:${h.matricula}`,
+        bloque: "coches",
+        titulo: `${h.matricula} · ${a.cliente}`,
+        hoja: `Importe ${eur(hImp)}`,
+        app: `${a.vehiculo}${a.importeCoche === null ? "" : ` · ${eur(a.importeCoche)}`}`,
+        estado: distinto ? "distinto" : "ok",
+        idExpediente: a.idExpediente,
+        detalle: distinto ? "El importe de la hoja no coincide con la comisión del coche en la app" : hImp === null ? "Importe sin leer en la hoja" : undefined,
+        diferencia: hImp === null || a.importeCoche === null ? undefined : hImp - a.importeCoche,
+        coche,
       });
       continue;
     }
@@ -292,8 +394,16 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
       estado: finDistinto ? "distinto" : "ok",
       idExpediente: a.idExpediente,
       detalle: finDistinto ? "La columna «Financiado MFS» no coincide con la app" : undefined,
-      coche: { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: a.cliente, vehiculoHoja: h.marcaModelo || null, vehiculoApp: a.vehiculo, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: a.financiado },
+      coche,
     });
+  }
+
+  if (antigua) {
+    // La antigua solo trae el importe de cada coche: se compara la suma con la de la app (lo demás de la hoja es informativo)
+    if (app.coches.some((c) => c.importeCoche === null)) return res; // sin plan: no hay importes con los que comparar
+    const sumaApp = app.coches.reduce((t, c) => t + (c.importeCoche ?? 0), 0);
+    res.push({ clave: "total", bloque: "total", titulo: "Suma de la comisión de los coches", hoja: eur(hoja.total), app: eur(sumaApp), estado: hoja.total === sumaApp ? "ok" : "distinto", diferencia: hoja.total === null ? undefined : hoja.total - sumaApp, importe: { unidadesHoja: null, unidadesApp: null, hoja: hoja.total, app: sumaApp } });
+    return res;
   }
 
   for (const def of CONCEPTOS_EMPRESA) {

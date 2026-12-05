@@ -190,6 +190,8 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
     }
   };
 
+  const antigua = d?.lectura.formato === "antiguo";
+  const filtros = filtrosCoches(antigua);
   const tieneAdicionales = !!d && (d.lectura.conceptos.some((c) => c.clave === "servicios" && c.importe) || d.lectura.acciones.some((a) => /calidad/i.test(a.concepto) && a.importe));
   const caja: CSSProperties = { border: "1px solid var(--border-light)", borderRadius: "var(--radius-sm)" };
 
@@ -315,7 +317,14 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
                   }}
                 />
               ) : (
-                BLOQUES.map((b) => {
+                // La rejilla antigua solo trae coches con su importe: no hay conceptos, adicionales ni realización
+                <>
+                {antigua && !d.lineas.some((l) => l.bloque === "total") && (
+                  <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-secondary)" }}>
+                    ℹ️ No hay plan de comisiones en la app para {nombreMes(d.mes)}: se cotejan las matrículas con los coches que debían venir ese mes, pero no los importes.
+                  </p>
+                )}
+                {BLOQUES.filter((b) => (!antigua || b.id === "coches" || b.id === "total") && d.lineas.some((l) => l.bloque === b.id)).map((b) => {
                   const total = d.lineas.filter((l) => l.bloque === b.id);
                   const filas = total.filter((l) => !soloProblemas || l.estado !== "ok");
                   const malas = total.filter((l) => l.estado !== "ok").length;
@@ -336,7 +345,7 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
                       {b.id === "coches" ? (
                         <>
                           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }} role="group" aria-label="Filtrar coches">
-                            {FILTROS_COCHES.map((fc) => {
+                            {filtros.map((fc) => {
                               const n = total.filter((l) => fc.cumple(l, d.validaciones[l.clave])).length;
                               const activo = filtroCoches === fc.id;
                               return (
@@ -348,8 +357,8 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
                           </div>
                           <TablaDatos<LineaCruce>
                             id="validar-rejilla-coches"
-                            columnas={columnasCoches(decision)}
-                            filas={filas.filter((l) => (FILTROS_COCHES.find((fc) => fc.id === filtroCoches) ?? FILTROS_COCHES[0]).cumple(l, d.validaciones[l.clave]))}
+                            columnas={columnasCoches(decision, antigua)}
+                            filas={filas.filter((l) => (filtros.find((fc) => fc.id === filtroCoches) ?? filtros[0]).cumple(l, d.validaciones[l.clave]))}
                             clave={(l) => l.clave}
                             textoExtra={textoBuscable}
                             placeholder="Buscar por cualquier dato: matrícula, cliente, vehículo, fecha, SI/NO, estado, nota…"
@@ -366,7 +375,8 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
                       )}
                     </details>
                   );
-                })
+                })}
+                </>
               )}
             </div>
           </div>
@@ -379,7 +389,19 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
 /* ---------------- Filtros rápidos de los coches ---------------- */
 
 type FiltroCoches = "todos" | "problemas" | "falta_hoja" | "falta_app" | "financiado" | "sin_leer" | "sin_decidir" | "aparcados";
-const FILTROS_COCHES: { id: FiltroCoches; texto: string; ayuda: string; cumple: (l: LineaCruce, v: DetalleRejillaEmpresa["validaciones"][string] | undefined) => boolean }[] = [
+type FiltroDef = { id: FiltroCoches; texto: string; ayuda: string; cumple: (l: LineaCruce, v: DetalleRejillaEmpresa["validaciones"][string] | undefined) => boolean };
+/** En la rejilla antigua lo que se coteja de cada coche es su importe; en la nueva, la columna «Financiado MFS». */
+function filtrosCoches(antigua: boolean): FiltroDef[] {
+  if (!antigua) return FILTROS_COCHES;
+  return FILTROS_COCHES.map((f) =>
+    f.id === "financiado"
+      ? { ...f, texto: "💶 Importe distinto", ayuda: "El importe de la hoja no coincide con la comisión del coche en la app" }
+      : f.id === "sin_leer"
+        ? { ...f, texto: "🟡 Importe sin leer", ayuda: "El OCR no ha podido leer el importe de la fila: míralo en la hoja", cumple: (l: LineaCruce) => l.estado !== "falta_en_hoja" && !!l.coche && (l.coche.importeHoja === null || l.coche.importeHoja === undefined) }
+        : f,
+  );
+}
+const FILTROS_COCHES: FiltroDef[] = [
   { id: "todos", texto: "Todos", ayuda: "Todos los coches", cumple: () => true },
   { id: "problemas", texto: "⚠️ No cuadran", ayuda: "Faltan en la hoja, no están en la app o no coincide la financiación", cumple: (l) => l.estado !== "ok" },
   { id: "falta_hoja", texto: "❌ Faltan en la hoja", ayuda: "Cuentan en la app pero la hoja no los trae: te faltaría cobrarlos", cumple: (l) => l.estado === "falta_en_hoja" },
@@ -410,8 +432,9 @@ const colEstado: ColumnaTabla<LineaCruce> = {
 
 const siNo = (v: boolean | null | undefined, vacio = "—") => (v === null || v === undefined ? vacio : v ? "SI" : "NO");
 
-function columnasCoches(decision: (l: LineaCruce) => ReactNode): ColumnaTabla<LineaCruce>[] {
-  return [
+function columnasCoches(decision: (l: LineaCruce) => ReactNode, antigua: boolean): ColumnaTabla<LineaCruce>[] {
+  const importe = (n: number | null | undefined) => (n === null || n === undefined ? <span style={{ color: "var(--warning)", fontWeight: 700 }}>Sin leer</span> : euros(n));
+  const columnas: ColumnaTabla<LineaCruce>[] = [
     colEstado,
     { clave: "matricula", etiqueta: "Matrícula", valor: (l) => l.coche?.matricula ?? "", celda: (l) => <b>{l.coche?.matricula ?? "—"}</b> },
     { clave: "cliente", etiqueta: "Cliente", ayuda: "El de tu expediente; si no está en la app, el que pone la hoja", valor: (l) => l.coche?.clienteApp ?? l.coche?.clienteHoja ?? "" },
@@ -434,6 +457,15 @@ function columnasCoches(decision: (l: LineaCruce) => ReactNode): ColumnaTabla<Li
     { clave: "fin_app", etiqueta: "Financiado (app)", ayuda: "Si en la app el coche está financiado en este mes", valor: (l) => siNo(l.coche?.financiadoApp), alinear: "center" },
     { clave: "decision", etiqueta: "Decisión", ayuda: "En lo que no cuadra: darlo por bueno o aparcarlo con una nota", valor: (l) => l.estado, celda: decision },
   ];
+  if (!antigua) return columnas;
+  // Rejilla antigua: en vez de la financiación, el importe de cada coche en la hoja y en la app
+  const deImporte: ColumnaTabla<LineaCruce>[] = [
+    { clave: "imp_hoja", etiqueta: "Importe hoja", ayuda: "Importe de la fila en la hoja", valor: (l) => l.coche?.importeHoja ?? -1, celda: (l) => (l.estado === "falta_en_hoja" ? "—" : importe(l.coche?.importeHoja)), alinear: "right" },
+    { clave: "imp_app", etiqueta: "Importe app", ayuda: "Comisión del coche en la app (sin financiación ni bonus)", valor: (l) => l.coche?.importeApp ?? -1, celda: (l) => (l.estado === "falta_en_app" || l.coche?.importeApp === null || l.coche?.importeApp === undefined ? <span style={{ color: "var(--text-muted)" }} title={l.estado === "falta_en_app" ? undefined : "No hay plan de comisiones ese mes: la app no sabe la comisión del coche"}>—</span> : euros(l.coche.importeApp)), alinear: "right" },
+    { clave: "dif", etiqueta: "Diferencia", ayuda: "Hoja menos app", valor: (l) => l.diferencia ?? 0, celda: (l) => (l.diferencia ? <b style={{ color: "var(--danger)" }}>{l.diferencia > 0 ? "+" : ""}{euros(l.diferencia)}</b> : <span style={{ color: "var(--text-muted)" }}>—</span>), alinear: "right" },
+  ];
+  const sinFinanciado = columnas.filter((c) => c.clave !== "fin_hoja" && c.clave !== "fin_app" && c.clave !== "decision");
+  return [...sinFinanciado, ...deImporte, columnas[columnas.length - 1]];
 }
 
 function columnasImportes(decision: (l: LineaCruce) => ReactNode, conUnidades: boolean): ColumnaTabla<LineaCruce>[] {
@@ -522,6 +554,54 @@ function CorregirLectura({ lectura, alGuardar }: { lectura: LecturaEmpresa; alGu
   const setCoche = (i: number, c: Partial<LecturaEmpresa["coches"][number]>) => setL((x) => ({ ...x, coches: x.coches.map((y, j) => (j === i ? { ...y, ...c } : y)) }));
   const setConcepto = (clave: string, c: Partial<LecturaEmpresa["conceptos"][number]>) => setL((x) => ({ ...x, conceptos: x.conceptos.map((y) => (y.clave === clave ? { ...y, ...c } : y)) }));
   const celda: CSSProperties = { padding: "3px 6px", borderBottom: "1px solid var(--border-light)" };
+  // La rejilla antigua solo tiene matrícula e importe por fila
+  const antigua = l.formato === "antiguo";
+  const guardar = () => {
+    const coches = l.coches.filter((c) => c.matricula.trim());
+    // En la antigua, el total es la suma de los importes de las filas
+    const total = antigua ? (coches.some((c) => c.importe !== null && c.importe !== undefined) ? coches.reduce((t, c) => t + (c.importe ?? 0), 0) : null) : l.total;
+    void alGuardar({ ...l, coches, total });
+  };
+  if (antigua)
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-secondary)" }}>Rejilla antigua: corrige las matrículas y el importe de cada fila mirando la hoja de la izquierda. Lo leído por OCR se guarda aparte.</p>
+        <table style={{ width: "100%", maxWidth: "460px", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+          <thead>
+            <tr>
+              <th style={celda}>Matrícula</th>
+              <th style={celda} title="Columna «IMPORTE» de la fila">Importe</th>
+              <th style={celda} />
+            </tr>
+          </thead>
+          <tbody>
+            {l.coches.map((c, i) => (
+              <tr key={i}>
+                <td style={celda}>
+                  <input className="form-input" value={c.matricula} onChange={(e) => setCoche(i, { matricula: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} style={{ width: "110px", padding: "2px 6px" }} aria-label="Matrícula" />
+                </td>
+                <td style={celda}>
+                  <InputCentesimas valor={c.importe ?? null} vacioEsNulo onChange={(v) => setCoche(i, { importe: v })} sufijo="€" />
+                </td>
+                <td style={celda}>
+                  <button type="button" className="btn btn-secondary" style={{ padding: "0 6px" }} onClick={() => setL((x) => ({ ...x, coches: x.coches.filter((_, j) => j !== i) }))} title="Quitar (no está en la hoja)">
+                    ✕
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <button type="button" className="btn btn-secondary" style={{ padding: "2px 10px" }} onClick={() => setL((x) => ({ ...x, coches: [...x.coches, { matricula: "", clase: null, marcaModelo: "", fecha: null, cliente: "", financiado: null, importe: null }] }))}>
+            + Añadir matrícula que no se ha leído
+          </button>
+          <button type="button" className="btn btn-primary" onClick={guardar}>
+            💾 Guardar correcciones
+          </button>
+        </div>
+      </div>
+    );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
       <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-secondary)" }}>Corrige lo que no se haya leído bien mirando la hoja de la izquierda. Lo leído por OCR se guarda aparte.</p>
@@ -666,7 +746,7 @@ function CorregirLectura({ lectura, alGuardar }: { lectura: LecturaEmpresa; alGu
         </div>
       </div>
       <div>
-        <button type="button" className="btn btn-primary" onClick={() => void alGuardar({ ...l, coches: l.coches.filter((c) => c.matricula.trim()) })}>
+        <button type="button" className="btn btn-primary" onClick={guardar}>
           💾 Guardar correcciones
         </button>
       </div>
@@ -677,13 +757,22 @@ function CorregirLectura({ lectura, alGuardar }: { lectura: LecturaEmpresa; alGu
 /** Qué ha conseguido leer el OCR de la hoja, para saber de un vistazo si hay que mirar algo a mano. */
 function CalidadLectura({ lectura }: { lectura: LecturaEmpresa }) {
   const coches = lectura.coches.length;
+  if (lectura.formato === "antiguo") {
+    const sinImporte = lectura.coches.filter((c) => c.importe === null || c.importe === undefined).length;
+    return (
+      <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", padding: "0 2px" }}>
+        📄 <b>Rejilla antigua</b> (Resultado PROPIO) · 📖 Leído: <b>{coches} matrículas</b> con su importe
+        {sinImporte > 0 ? <span style={{ color: "var(--warning)" }}> · Revisa: {sinImporte} sin importe leído</span> : <span style={{ color: "var(--success)" }}> · todo leído</span>}
+      </div>
+    );
+  }
   const sinFin = lectura.coches.filter((c) => c.financiado === null).length;
   // Una casilla vacía en un concepto sin unidades (regularización, otros…) es que no hay nada: cuenta como leída
   const conceptos = lectura.conceptos.filter((c) => c.importe !== null || !CONCEPTOS_EMPRESA.find((d) => d.clave === c.clave)?.porUnidad).length;
   const avisos = [sinFin > 0 ? `${sinFin} coche${sinFin === 1 ? "" : "s"} con el SI/NO de «Financiado» sin leer` : null, lectura.total === null ? "el total sin leer" : null, lectura.mes === null ? "el mes sin leer" : null].filter(Boolean);
   return (
     <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", padding: "0 2px" }} title="Lo que el OCR ha leído de la hoja escaneada. Lo que no se haya podido leer se corrige en «Corregir lo leído», mirando la hoja.">
-      📖 Leído de la hoja: <b>{coches} coches</b> · <b>{conceptos} de {lectura.conceptos.length} conceptos</b>{lectura.total !== null ? " · total" : ""}
+      🧾 <b>Rejilla nueva</b> · 📖 Leído: <b>{coches} coches</b> · <b>{conceptos} de {lectura.conceptos.length} conceptos</b>{lectura.total !== null ? " · total" : ""}
       {avisos.length > 0 ? <span style={{ color: "var(--warning)" }}> · Revisa: {avisos.join(", ")}</span> : <span style={{ color: "var(--success)" }}> · todo leído</span>}
     </div>
   );
