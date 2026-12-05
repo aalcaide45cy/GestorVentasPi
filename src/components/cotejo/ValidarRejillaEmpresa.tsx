@@ -30,7 +30,7 @@ const BLOQUES: { id: Bloque; titulo: string; ayuda: string }[] = [
 
 /** Lista de rejillas escaneadas del formato nuevo, con su estado, y botón para subir una. */
 export default function ValidarRejillaEmpresa({ vendedores, idUsuarioActual, esAdministrador }: { vendedores: { id: number; nombre: string }[]; idUsuarioActual: number; esAdministrador: boolean }) {
-  const { mostrar } = useToast();
+  const { mostrar, confirmar } = useToast();
   const [usuario, setUsuario] = useState(idUsuarioActual);
   const { datos: lista, recargar } = useCarga<ResumenRejillaEmpresa[]>(`/api/comisiones/rejilla-empresa?usuario=${usuario}`, []);
   const [abierta, setAbierta] = useState<number | null>(null);
@@ -53,6 +53,18 @@ export default function ValidarRejillaEmpresa({ vendedores, idUsuarioActual, esA
     } finally {
       setLeyendo(false);
       if (input.current) input.current.value = "";
+    }
+  };
+
+  const borrar = async (r: ResumenRejillaEmpresa) => {
+    const si = await confirmar({ peligro: true, titulo: "¿Borrar la rejilla?", texto: `Se borra la rejilla escaneada de ${nombreMes(r.mes)} y lo que hayas validado en ella. Tu liquidación no cambia, pero sus coches volverán a salir como pendientes de cobro hasta que la subas otra vez.`, aceptar: "Borrar" });
+    if (!si) return;
+    try {
+      await llamar(`/api/comisiones/rejilla-empresa?usuario=${usuario}&id=${r.id}`, { method: "DELETE" });
+      mostrar(`Rejilla de ${nombreMes(r.mes)} borrada`, "exito");
+      recargar();
+    } catch (e) {
+      mostrar(textoError(e), "error");
     }
   };
 
@@ -93,6 +105,9 @@ export default function ValidarRejillaEmpresa({ vendedores, idUsuarioActual, esA
                 {r.pendientes > 0 ? ` · ${r.pendientes} sin decidir` : ""}
                 {r.aparcadas > 0 ? ` · ${r.aparcadas} aparcada${r.aparcadas === 1 ? "" : "s"}` : ""}
               </span>
+              <button type="button" className="btn btn-secondary" onClick={() => void borrar(r)} title="Borra esta rejilla escaneada (por ejemplo, para subirla otra vez)">
+                🗑️ Borrar
+              </button>
               <button type="button" className="btn btn-primary" onClick={() => setAbierta(r.id)}>
                 Validar
               </button>
@@ -147,7 +162,7 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
 
   const borrar = async () => {
     if (!d) return;
-    const si = await confirmar({ peligro: true, texto: `¿Borrar la rejilla escaneada de ${nombreMes(d.mes)} y su validación? No toca tu liquidación.` });
+    const si = await confirmar({ peligro: true, titulo: "¿Borrar la rejilla?", texto: `Se borra la rejilla escaneada de ${nombreMes(d.mes)} y lo que hayas validado en ella. Tu liquidación no cambia, pero sus coches volverán a salir como pendientes de cobro hasta que la subas otra vez.`, aceptar: "Borrar" });
     if (!si) return;
     try {
       await llamar(base, { method: "DELETE" });

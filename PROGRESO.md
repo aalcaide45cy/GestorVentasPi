@@ -14,6 +14,10 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.71.1 (05/12/2026)
+
+- Validar rejilla: botón «🗑️ Borrar» en cada rejilla de la lista (antes solo estaba dentro de la ventana, abajo a la izquierda), con confirmación que explica que sus coches vuelven a salir como pendientes de cobro.
+
 ## Versión 1.71.0 (04/12/2026)
 
 - Cotejo de pagos revisado para que la rejilla del formato nuevo encaje con todo lo demás:
