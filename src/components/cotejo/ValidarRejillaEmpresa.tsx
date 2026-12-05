@@ -141,6 +141,7 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
   const [soloProblemas, setSoloProblemas] = useState(false);
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [nota, setNota] = useState<{ clave: string; texto: string } | null>(null);
+  const [filtroCoches, setFiltroCoches] = useState<FiltroCoches>("todos");
 
   const validar = async (clave: string, decision: "correcto" | "aparcado" | null, textoNota = "") => {
     try {
@@ -192,6 +193,20 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
   const tieneAdicionales = !!d && (d.lectura.conceptos.some((c) => c.clave === "servicios" && c.importe) || d.lectura.acciones.some((a) => /calidad/i.test(a.concepto) && a.importe));
   const caja: CSSProperties = { border: "1px solid var(--border-light)", borderRadius: "var(--radius-sm)" };
 
+  // Todo lo buscable de una línea, aunque no tenga columna: estado, motivo, lo que pone la hoja y la app, la decisión y su nota
+  const textoBuscable = (l: LineaCruce): string => {
+    const v = d?.validaciones[l.clave];
+    const c = l.coche;
+    return [
+      TEXTO_ESTADO[l.estado],
+      l.detalle ?? "",
+      l.hoja,
+      l.app,
+      v ? (v.decision === "correcto" ? "dado por bueno correcto" : "aparcado") : l.estado === "ok" ? "" : "sin decidir pendiente",
+      v?.nota ?? "",
+      c ? [c.clienteHoja, c.clienteApp, c.vehiculoHoja, c.vehiculoApp, c.fechaHoja, c.financiadoHoja === null ? "sin leer" : c.financiadoHoja ? "financiado si" : "financiado no", c.financiadoApp ? "financiado app si" : "financiado app no"].filter(Boolean).join(" ") : "",
+    ].join(" ");
+  };
   const decision = (l: LineaCruce) => (
     <Decision l={l} v={d?.validaciones[l.clave]} nota={nota?.clave === l.clave ? nota.texto : null} setNota={(t) => setNota(t === null ? null : { clave: l.clave, texto: t })} validar={validar} />
   );
@@ -319,11 +334,35 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
                         </button>
                       )}
                       {b.id === "coches" ? (
-                        <TablaDatos<LineaCruce> id="validar-rejilla-coches" columnas={columnasCoches(decision)} filas={filas} clave={(l) => l.clave} placeholder="Buscar por matrícula, cliente, vehículo…" vacio="Nada que enseñar." compacta ordenInicial={{ clave: "estado", asc: true }} alto="none" />
+                        <>
+                          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "6px" }} role="group" aria-label="Filtrar coches">
+                            {FILTROS_COCHES.map((fc) => {
+                              const n = total.filter((l) => fc.cumple(l, d.validaciones[l.clave])).length;
+                              const activo = filtroCoches === fc.id;
+                              return (
+                                <button key={fc.id} type="button" className={activo ? "btn btn-primary" : "btn btn-secondary"} style={{ padding: "2px 10px", fontSize: "0.8rem", opacity: n === 0 && !activo ? 0.55 : 1 }} onClick={() => setFiltroCoches(fc.id)} title={fc.ayuda}>
+                                  {fc.texto} <b>{n}</b>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <TablaDatos<LineaCruce>
+                            id="validar-rejilla-coches"
+                            columnas={columnasCoches(decision)}
+                            filas={filas.filter((l) => (FILTROS_COCHES.find((fc) => fc.id === filtroCoches) ?? FILTROS_COCHES[0]).cumple(l, d.validaciones[l.clave]))}
+                            clave={(l) => l.clave}
+                            textoExtra={textoBuscable}
+                            placeholder="Buscar por cualquier dato: matrícula, cliente, vehículo, fecha, SI/NO, estado, nota…"
+                            vacio="Ningún coche con este filtro."
+                            compacta
+                            ordenInicial={{ clave: "estado", asc: true }}
+                            alto="none"
+                          />
+                        </>
                       ) : b.id === "realizacion" ? (
-                        <TablaDatos<LineaCruce> id="validar-rejilla-realizacion" columnas={columnasRealizacion} filas={filas} clave={(l) => l.clave} vacio="Nada que enseñar." compacta alto="none" />
+                        <TablaDatos<LineaCruce> id="validar-rejilla-realizacion" columnas={columnasRealizacion} filas={filas} clave={(l) => l.clave} textoExtra={textoBuscable} placeholder="Buscar por cualquier dato…" vacio="Nada que enseñar." compacta alto="none" />
                       ) : (
-                        <TablaDatos<LineaCruce> id={`validar-rejilla-${b.id}`} columnas={columnasImportes(decision, b.id === "importes")} filas={filas} clave={(l) => l.clave} placeholder="Buscar concepto…" vacio="Nada que enseñar." compacta ordenInicial={{ clave: "estado", asc: true }} alto="none" />
+                        <TablaDatos<LineaCruce> id={`validar-rejilla-${b.id}`} columnas={columnasImportes(decision, b.id === "importes")} filas={filas} clave={(l) => l.clave} textoExtra={textoBuscable} placeholder="Buscar por cualquier dato: concepto, importe, estado, nota…" vacio="Nada que enseñar." compacta ordenInicial={{ clave: "estado", asc: true }} alto="none" />
                       )}
                     </details>
                   );
@@ -336,6 +375,20 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
     </Modal>
   );
 }
+
+/* ---------------- Filtros rápidos de los coches ---------------- */
+
+type FiltroCoches = "todos" | "problemas" | "falta_hoja" | "falta_app" | "financiado" | "sin_leer" | "sin_decidir" | "aparcados";
+const FILTROS_COCHES: { id: FiltroCoches; texto: string; ayuda: string; cumple: (l: LineaCruce, v: DetalleRejillaEmpresa["validaciones"][string] | undefined) => boolean }[] = [
+  { id: "todos", texto: "Todos", ayuda: "Todos los coches", cumple: () => true },
+  { id: "problemas", texto: "⚠️ No cuadran", ayuda: "Faltan en la hoja, no están en la app o no coincide la financiación", cumple: (l) => l.estado !== "ok" },
+  { id: "falta_hoja", texto: "❌ Faltan en la hoja", ayuda: "Cuentan en la app pero la hoja no los trae: te faltaría cobrarlos", cumple: (l) => l.estado === "falta_en_hoja" },
+  { id: "falta_app", texto: "❓ No están en la app", ayuda: "Los trae la hoja pero no cuentan en la app este mes", cumple: (l) => l.estado === "falta_en_app" },
+  { id: "financiado", texto: "💶 Financiado distinto", ayuda: "La columna «Financiado MFS» no coincide con la app", cumple: (l) => l.estado === "distinto" },
+  { id: "sin_leer", texto: "🟡 SI/NO sin leer", ayuda: "El OCR no ha podido leer «Financiado MFS»: compruébalo en la hoja", cumple: (l) => l.estado !== "falta_en_hoja" && !!l.coche && l.coche.financiadoHoja === null },
+  { id: "sin_decidir", texto: "⏳ Sin decidir", ayuda: "No cuadran y aún no los has dado por buenos ni aparcado", cumple: (l, v) => l.estado !== "ok" && !v },
+  { id: "aparcados", texto: "⏸ Aparcados", ayuda: "Los que has aparcado con una nota", cumple: (_l, v) => v?.decision === "aparcado" },
+];
 
 /* ---------------- Columnas de las tablas del cruce ---------------- */
 

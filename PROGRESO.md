@@ -14,6 +14,10 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.73.1 (05/12/2026)
+
+- Revisar rejilla: filtros rápidos en los coches (Todos · No cuadran · Faltan en la hoja · No están en la app · Financiado distinto · SI/NO sin leer · Sin decidir · Aparcados, cada uno con su número) y el buscador de cada tabla busca por cualquier dato, tenga columna o no: matrícula, cliente y vehículo de la hoja y de la app, fecha, SI/NO, estado, motivo, decisión y nota. Orden por cualquier columna pinchando la cabecera.
+
 ## Versión 1.73.0 (05/12/2026)
 
 - Validar rejilla: primero se revisa y después la valida el vendedor. Al subirla queda «⏳ Por revisar» y sus coches **no cuentan como comisionados** en Pendientes de cobro, Mi mes ni Histórico hasta que se pulsa «✅ Validar rejilla» (solo se puede cuando no queda ninguna línea sin decidir; con líneas aparcadas pide confirmación). Estados: Por revisar · Aparcada · Revisada (falta validar) · Validada (con fecha). El botón de la lista pasa a «Revisar» («Ver» si ya está validada). Corregir lo leído o cambiar una decisión deja la rejilla otra vez sin validar. «Deshacer validación» la vuelve a dejar pendiente. Columna `validada_en` (migración 0097).
