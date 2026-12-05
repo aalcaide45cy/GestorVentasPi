@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Modal from "@/components/Modal";
+import TablaDatos, { type ColumnaTabla } from "@/components/TablaDatos";
 import { useToast } from "@/components/Toast";
 import { llamar, textoError } from "@/components/comisiones/api";
 import { InputCentesimas } from "@/components/comisiones/campos";
@@ -175,10 +176,15 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
   const tieneAdicionales = !!d && (d.lectura.conceptos.some((c) => c.clave === "servicios" && c.importe) || d.lectura.acciones.some((a) => /calidad/i.test(a.concepto) && a.importe));
   const caja: CSSProperties = { border: "1px solid var(--border-light)", borderRadius: "var(--radius-sm)" };
 
+  const decision = (l: LineaCruce) => (
+    <Decision l={l} v={d?.validaciones[l.clave]} nota={nota?.clave === l.clave ? nota.texto : null} setNota={(t) => setNota(t === null ? null : { clave: l.clave, texto: t })} validar={validar} />
+  );
+  const alto = "calc(calc(100 * var(--uvh)) - 250px)";
+
   return (
     <Modal
+      pantallaCompleta
       titulo={d ? `🧾 Validar rejilla · ${nombreMes(d.mes)}` : "🧾 Validar rejilla"}
-      ancho="min(calc(98 * var(--uvw)), 1600px)"
       pie={
         <>
           <button type="button" className="btn btn-secondary" onClick={() => void borrar()} style={{ marginRight: "auto" }}>
@@ -196,73 +202,72 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
       {!d ? (
         <p>Cargando…</p>
       ) : (
-        // Al corregir, la tabla necesita más sitio: la hoja ocupa 2/5 y la corrección 3/5 (en móvil, una debajo de la otra)
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", minHeight: 0 }}>
-          {/* Hoja escaneada */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0, flex: corrigiendo ? "2 1 340px" : "1 1 340px" }}>
-            <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
-              {Array.from({ length: d.paginas }, (_, i) => (
-                <button key={i} type="button" className={pagina === i + 1 ? "btn btn-primary" : "btn btn-secondary"} style={{ padding: "2px 10px" }} onClick={() => setPagina(i + 1)}>
-                  Cara {i + 1}
-                </button>
-              ))}
-              <span style={{ marginLeft: "auto", display: "inline-flex", gap: "4px", alignItems: "center" }}>
-                <button type="button" className="btn btn-secondary" style={{ padding: "2px 10px" }} onClick={() => setZoom((z) => Math.max(50, z - 25))} title="Alejar">
-                  −
-                </button>
-                <span style={{ fontSize: "0.82rem", minWidth: "44px", textAlign: "center" }}>{zoom} %</span>
-                <button type="button" className="btn btn-secondary" style={{ padding: "2px 10px" }} onClick={() => setZoom((z) => Math.min(300, z + 25))} title="Acercar">
-                  +
-                </button>
-              </span>
-            </div>
-            <div style={{ ...caja, overflow: "auto", maxHeight: "calc(70 * var(--uvh))", background: "#fff" }}>
-              {d.paginas > 0 ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/api/comisiones/rejilla-empresa/pagina?usuario=${usuario}&id=${id}&n=${pagina}`} alt={`Cara ${pagina} de la rejilla escaneada`} style={{ width: `${zoom}%`, display: "block" }} />
-              ) : (
-                <p style={{ padding: "12px" }}>No hay imagen de la hoja.</p>
-              )}
-            </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px", minHeight: 0 }}>
+          {/* Resumen arriba, siempre a la vista */}
+          <div style={{ ...caja, padding: "8px 12px", display: "flex", gap: "14px", flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ color: ESTADO_REJILLA[d.estado].color, fontWeight: 800 }}>{ESTADO_REJILLA[d.estado].texto}</span>
+            <span>
+              Hoja <b>{d.totalHoja === null ? "sin leer" : euros(d.totalHoja)}</b> · App <b>{d.totalApp === null ? "—" : euros(d.totalApp)}</b>
+            </span>
+            <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>{d.problemas === 0 ? "Todo cuadra" : `${d.problemas} no cuadra(n) · ${d.pendientes} sin decidir · ${d.aparcadas} aparcada(s)`}</span>
+            <CalidadLectura lectura={d.lectura} />
+            {!corrigiendo && (
+              <label style={{ marginLeft: "auto", display: "inline-flex", gap: "6px", alignItems: "center", fontSize: "0.85rem", cursor: "pointer" }}>
+                <input type="checkbox" checked={soloProblemas} onChange={(e) => setSoloProblemas(e.target.checked)} />
+                Solo lo que no cuadra
+              </label>
+            )}
           </div>
+          {d.estado === "sin_plan" && <p style={{ color: "var(--danger)", margin: 0 }}>No hay plan de comisiones para {nombreMes(d.mes)}: no se puede cruzar.</p>}
 
-          {/* Cruce */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0, flex: corrigiendo ? "3 1 340px" : "1 1 340px", maxHeight: "calc(74 * var(--uvh))", overflowY: "auto", paddingRight: "4px" }}>
-            {corrigiendo ? (
-              <CorregirLectura
-                lectura={d.lectura}
-                alGuardar={async (l) => {
-                  try {
-                    await llamar(`${base}&accion=corregir`, { method: "PUT", cuerpo: l });
-                    mostrar("Lectura corregida", "exito");
-                    setCorrigiendo(false);
-                    recargar();
-                  } catch (e) {
-                    mostrar(textoError(e), "error");
-                  }
-                }}
-              />
-            ) : (
-              <>
-                <div style={{ ...caja, padding: "10px 12px", display: "flex", gap: "14px", flexWrap: "wrap", alignItems: "center" }}>
-                  <span style={{ color: ESTADO_REJILLA[d.estado].color, fontWeight: 800 }}>{ESTADO_REJILLA[d.estado].texto}</span>
-                  <span>
-                    Hoja <b>{d.totalHoja === null ? "sin leer" : euros(d.totalHoja)}</b> · App <b>{d.totalApp === null ? "—" : euros(d.totalApp)}</b>
-                  </span>
-                  <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-                    {d.problemas === 0 ? "Todo cuadra" : `${d.pendientes} sin decidir · ${d.aparcadas} aparcada(s)`}
-                  </span>
-                  <label style={{ marginLeft: "auto", display: "inline-flex", gap: "6px", alignItems: "center", fontSize: "0.85rem", cursor: "pointer" }}>
-                    <input type="checkbox" checked={soloProblemas} onChange={(e) => setSoloProblemas(e.target.checked)} />
-                    Solo lo que no cuadra
-                  </label>
-                </div>
-                <CalidadLectura lectura={d.lectura} />
-                {d.estado === "sin_plan" && <p style={{ color: "var(--danger)" }}>No hay plan de comisiones para {nombreMes(d.mes)}: no se puede cruzar.</p>}
-                {BLOQUES.map((b) => {
-                  // Lo que no cuadra, primero
-                  const lineas = d.lineas.filter((l) => l.bloque === b.id && (!soloProblemas || l.estado !== "ok")).sort((x, y) => Number(x.estado === "ok") - Number(y.estado === "ok"));
+          {/* La hoja escaneada a la izquierda y el cruce (o la corrección) a la derecha; en pantallas estrechas, una debajo de la otra */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", minHeight: 0 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0, flex: "4 1 340px" }}>
+              <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                {Array.from({ length: d.paginas }, (_, i) => (
+                  <button key={i} type="button" className={pagina === i + 1 ? "btn btn-primary" : "btn btn-secondary"} style={{ padding: "2px 10px" }} onClick={() => setPagina(i + 1)}>
+                    Cara {i + 1}
+                  </button>
+                ))}
+                <span style={{ marginLeft: "auto", display: "inline-flex", gap: "4px", alignItems: "center" }}>
+                  <button type="button" className="btn btn-secondary" style={{ padding: "2px 10px" }} onClick={() => setZoom((z) => Math.max(50, z - 25))} title="Alejar">
+                    −
+                  </button>
+                  <span style={{ fontSize: "0.82rem", minWidth: "44px", textAlign: "center" }}>{zoom} %</span>
+                  <button type="button" className="btn btn-secondary" style={{ padding: "2px 10px" }} onClick={() => setZoom((z) => Math.min(300, z + 25))} title="Acercar">
+                    +
+                  </button>
+                </span>
+              </div>
+              <div style={{ ...caja, overflow: "auto", height: alto, minHeight: "300px", background: "#fff" }}>
+                {d.paginas > 0 ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/api/comisiones/rejilla-empresa/pagina?usuario=${usuario}&id=${id}&n=${pagina}`} alt={`Cara ${pagina} de la rejilla escaneada`} style={{ width: `${zoom}%`, display: "block" }} />
+                ) : (
+                  <p style={{ padding: "12px" }}>No hay imagen de la hoja.</p>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0, flex: "7 1 460px", height: `calc(${alto} + 36px)`, minHeight: "336px", overflowY: "auto", paddingRight: "4px" }}>
+              {corrigiendo ? (
+                <CorregirLectura
+                  lectura={d.lectura}
+                  alGuardar={async (l) => {
+                    try {
+                      await llamar(`${base}&accion=corregir`, { method: "PUT", cuerpo: l });
+                      mostrar("Lectura corregida", "exito");
+                      setCorrigiendo(false);
+                      recargar();
+                    } catch (e) {
+                      mostrar(textoError(e), "error");
+                    }
+                  }}
+                />
+              ) : (
+                BLOQUES.map((b) => {
                   const total = d.lineas.filter((l) => l.bloque === b.id);
+                  const filas = total.filter((l) => !soloProblemas || l.estado !== "ok");
                   const malas = total.filter((l) => l.estado !== "ok").length;
                   return (
                     <details key={b.id} open={b.id !== "realizacion" || malas > 0} style={{ ...caja, padding: "8px 10px" }}>
@@ -278,17 +283,18 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
                           ➕ Pasar servicios y calidad a los conceptos del mes
                         </button>
                       )}
-                      <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                        {lineas.length === 0 && <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>Nada que enseñar.</span>}
-                        {lineas.map((l) => (
-                          <FilaCruce key={l.clave} l={l} v={d.validaciones[l.clave]} nota={nota?.clave === l.clave ? nota.texto : null} setNota={(t) => setNota(t === null ? null : { clave: l.clave, texto: t })} validar={validar} />
-                        ))}
-                      </div>
+                      {b.id === "coches" ? (
+                        <TablaDatos<LineaCruce> id="validar-rejilla-coches" columnas={columnasCoches(decision)} filas={filas} clave={(l) => l.clave} placeholder="Buscar por matrícula, cliente, vehículo…" vacio="Nada que enseñar." compacta ordenInicial={{ clave: "estado", asc: true }} alto="none" />
+                      ) : b.id === "realizacion" ? (
+                        <TablaDatos<LineaCruce> id="validar-rejilla-realizacion" columnas={columnasRealizacion} filas={filas} clave={(l) => l.clave} vacio="Nada que enseñar." compacta alto="none" />
+                      ) : (
+                        <TablaDatos<LineaCruce> id={`validar-rejilla-${b.id}`} columnas={columnasImportes(decision, b.id === "importes")} filas={filas} clave={(l) => l.clave} placeholder="Buscar concepto…" vacio="Nada que enseñar." compacta ordenInicial={{ clave: "estado", asc: true }} alto="none" />
+                      )}
                     </details>
                   );
-                })}
-              </>
-            )}
+                })
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -296,7 +302,84 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
   );
 }
 
-function FilaCruce({
+/* ---------------- Columnas de las tablas del cruce ---------------- */
+
+/** Orden de las líneas: primero lo que falta en la hoja, después lo que no coincide, lo que falta en la app y por último lo que cuadra. */
+const PRIORIDAD: Record<LineaCruce["estado"], number> = { falta_en_hoja: 0, distinto: 1, falta_en_app: 2, ok: 3 };
+const COLOR_ESTADO: Record<LineaCruce["estado"], string> = { ok: "var(--success)", distinto: "var(--warning)", falta_en_hoja: "var(--danger)", falta_en_app: "var(--warning)" };
+
+const colEstado: ColumnaTabla<LineaCruce> = {
+  clave: "estado",
+  etiqueta: "Estado",
+  ayuda: "Cuadra, no coincide, falta en la hoja (te faltaría cobrarlo) o está en la hoja pero no cuenta en la app",
+  valor: (l) => PRIORIDAD[l.estado],
+  celda: (l) => (
+    <span style={{ color: COLOR_ESTADO[l.estado], fontWeight: 700, whiteSpace: "nowrap" }} title={l.detalle ?? TEXTO_ESTADO[l.estado]}>
+      {ICONO[l.estado]} {l.estado === "ok" ? "Cuadra" : l.estado === "distinto" ? "No coincide" : l.estado === "falta_en_hoja" ? "Falta en la hoja" : "No está en la app"}
+    </span>
+  ),
+};
+
+const siNo = (v: boolean | null | undefined, vacio = "—") => (v === null || v === undefined ? vacio : v ? "SI" : "NO");
+
+function columnasCoches(decision: (l: LineaCruce) => ReactNode): ColumnaTabla<LineaCruce>[] {
+  return [
+    colEstado,
+    { clave: "matricula", etiqueta: "Matrícula", valor: (l) => l.coche?.matricula ?? "", celda: (l) => <b>{l.coche?.matricula ?? "—"}</b> },
+    { clave: "cliente", etiqueta: "Cliente", ayuda: "El de tu expediente; si no está en la app, el que pone la hoja", valor: (l) => l.coche?.clienteApp ?? l.coche?.clienteHoja ?? "" },
+    { clave: "cliente_hoja", etiqueta: "Cliente en la hoja", ayuda: "Tal como lo pone la hoja (la empresa corta los nombres largos)", valor: (l) => l.coche?.clienteHoja ?? "", oculta: true },
+    { clave: "vehiculo", etiqueta: "Vehículo", ayuda: "El de tu expediente; si no está en la app, el que pone la hoja", valor: (l) => l.coche?.vehiculoApp ?? l.coche?.vehiculoHoja ?? "" },
+    { clave: "vehiculo_hoja", etiqueta: "Vehículo en la hoja", valor: (l) => l.coche?.vehiculoHoja ?? "", oculta: true },
+    { clave: "fecha", etiqueta: "Fecha (hoja)", ayuda: "Fecha que pone la hoja", oculta: true, valor: (l) => (l.coche?.fechaHoja ?? "").split("/").reverse().join(""), celda: (l) => l.coche?.fechaHoja ?? "—" },
+    {
+      clave: "fin_hoja",
+      etiqueta: "Financiado (hoja)",
+      ayuda: "Columna «Financiado MFS» de la hoja",
+      valor: (l) => siNo(l.coche?.financiadoHoja, "sin leer"),
+      celda: (l) => {
+        const v = l.coche?.financiadoHoja;
+        const sinLeer = (v === null || v === undefined) && l.estado !== "falta_en_hoja";
+        return <span style={{ color: sinLeer ? "var(--warning)" : undefined, fontWeight: sinLeer ? 700 : undefined }} title={sinLeer ? "El OCR no ha podido leerlo: míralo en la hoja y corrígelo en «Corregir lo leído»" : undefined}>{sinLeer ? "Sin leer" : siNo(v)}</span>;
+      },
+      alinear: "center",
+    },
+    { clave: "fin_app", etiqueta: "Financiado (app)", ayuda: "Si en la app el coche está financiado en este mes", valor: (l) => siNo(l.coche?.financiadoApp), alinear: "center" },
+    { clave: "decision", etiqueta: "Decisión", ayuda: "En lo que no cuadra: darlo por bueno o aparcarlo con una nota", valor: (l) => l.estado, celda: decision },
+  ];
+}
+
+function columnasImportes(decision: (l: LineaCruce) => ReactNode, conUnidades: boolean): ColumnaTabla<LineaCruce>[] {
+  const uds = (n: number | null | undefined) => (n === null || n === undefined ? "" : String(n));
+  const columnas: ColumnaTabla<LineaCruce>[] = [
+    colEstado,
+    { clave: "concepto", etiqueta: "Concepto", valor: (l) => l.titulo, celda: (l) => <b>{l.titulo}</b> },
+    { clave: "uds_hoja", etiqueta: "Uds. hoja", valor: (l) => l.importe?.unidadesHoja ?? -1, celda: (l) => uds(l.importe?.unidadesHoja), alinear: "right" },
+    { clave: "imp_hoja", etiqueta: "Importe hoja", valor: (l) => l.importe?.hoja ?? -1, celda: (l) => (l.importe?.hoja === null || l.importe?.hoja === undefined ? <span style={{ color: "var(--text-muted)" }}>{l.hoja}</span> : euros(l.importe.hoja)), alinear: "right" },
+    { clave: "uds_app", etiqueta: "Uds. app", valor: (l) => l.importe?.unidadesApp ?? -1, celda: (l) => uds(l.importe?.unidadesApp), alinear: "right" },
+    { clave: "imp_app", etiqueta: "Importe app", valor: (l) => l.importe?.app ?? 0, celda: (l) => euros(l.importe?.app ?? 0), alinear: "right" },
+    {
+      clave: "diferencia",
+      etiqueta: "Diferencia",
+      ayuda: "Hoja menos app: positivo = la hoja paga más que lo que calcula la app",
+      valor: (l) => l.diferencia ?? 0,
+      celda: (l) => (l.diferencia ? <b style={{ color: "var(--danger)" }}>{l.diferencia > 0 ? "+" : ""}{euros(l.diferencia)}</b> : <span style={{ color: "var(--text-muted)" }}>—</span>),
+      alinear: "right",
+    },
+    { clave: "decision", etiqueta: "Decisión", ayuda: "En lo que no cuadra: darlo por bueno o aparcarlo con una nota", valor: (l) => l.estado, celda: decision },
+  ];
+  // Los adicionales y el total no van por unidades
+  return conUnidades ? columnas : columnas.filter((c) => c.clave !== "uds_hoja" && c.clave !== "uds_app");
+}
+
+const columnasRealizacion: ColumnaTabla<LineaCruce>[] = [
+  colEstado,
+  { clave: "dato", etiqueta: "Dato", valor: (l) => l.titulo, celda: (l) => <b>{l.titulo}</b> },
+  { clave: "hoja", etiqueta: "Hoja", valor: (l) => l.hoja, alinear: "right" },
+  { clave: "app", etiqueta: "App", valor: (l) => l.app, alinear: "right" },
+];
+
+/** Qué se ha decidido en una línea que no cuadra, o los botones para decidirlo. */
+function Decision({
   l,
   v,
   nota,
@@ -309,71 +392,39 @@ function FilaCruce({
   setNota: (t: string | null) => void;
   validar: (clave: string, decision: "correcto" | "aparcado" | null, nota?: string) => Promise<void>;
 }) {
-  const mala = l.estado !== "ok";
-  if (!mala) {
-    // Lo que cuadra, en una sola línea: así lo que hay que mirar destaca
+  if (l.estado === "ok") return <span style={{ color: "var(--text-muted)" }}>—</span>;
+  const boton: CSSProperties = { padding: "1px 8px", fontSize: "0.78rem", whiteSpace: "nowrap" };
+  if (v)
     return (
-      <div style={{ display: "flex", gap: "8px", alignItems: "baseline", flexWrap: "wrap", borderLeft: "4px solid var(--success)", padding: "2px 8px", fontSize: "0.82rem" }} title={`Hoja: ${l.hoja}\nApp: ${l.app}`}>
-        <span>✅</span>
-        <b style={{ flex: "1 1 180px", minWidth: 0 }}>{l.titulo}</b>
-        <span style={{ color: "var(--text-secondary)" }}>{l.bloque === "coches" || l.hoja === l.app ? l.app : `${l.hoja} · app ${l.app}`}</span>
-        {l.bloque === "coches" && l.hoja.includes("sin leer") && (
-          <span style={{ color: "var(--warning)", fontSize: "0.76rem" }} title="El OCR no ha podido leer el SI/NO de la columna «Financiado MFS» de este coche: míralo en la hoja y, si hace falta, corrígelo en «Corregir lo leído»">
-            · SI/NO sin leer
-          </span>
-        )}
-      </div>
+      <span style={{ display: "inline-flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+        <b style={{ color: v.decision === "correcto" ? "var(--success)" : "var(--primary)", whiteSpace: "nowrap" }}>{v.decision === "correcto" ? "✓ Dado por bueno" : "⏸ Aparcado"}</b>
+        {v.nota && <i style={{ fontSize: "0.8rem" }}>«{v.nota}»</i>}
+        <button type="button" className="btn btn-secondary" style={boton} onClick={() => void validar(l.clave, null)}>
+          Deshacer
+        </button>
+      </span>
     );
-  }
-  const color = !mala ? "var(--success)" : v?.decision === "correcto" ? "var(--success)" : v?.decision === "aparcado" ? "var(--primary)" : l.estado === "falta_en_hoja" ? "var(--danger)" : "var(--warning)";
-  const boton: CSSProperties = { padding: "1px 8px", fontSize: "0.78rem" };
+  if (nota !== null)
+    return (
+      <span style={{ display: "inline-flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+        <input className="form-input" autoFocus value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Qué falta o qué reclamar…" style={{ minWidth: "160px", padding: "2px 8px" }} />
+        <button type="button" className="btn btn-primary" style={boton} onClick={() => void validar(l.clave, "aparcado", nota)}>
+          Aparcar
+        </button>
+        <button type="button" className="btn btn-secondary" style={boton} onClick={() => setNota(null)}>
+          Cancelar
+        </button>
+      </span>
+    );
   return (
-    <div style={{ borderLeft: `4px solid ${color}`, padding: "5px 8px", background: mala && !v ? "var(--bg-card)" : undefined, borderRadius: "var(--radius-sm)", fontSize: "0.86rem" }}>
-      <div style={{ display: "flex", gap: "8px", alignItems: "baseline", flexWrap: "wrap" }}>
-        <span title={TEXTO_ESTADO[l.estado]}>{ICONO[l.estado]}</span>
-        <b style={{ flex: "1 1 180px", minWidth: 0 }}>{l.titulo}</b>
-        {l.diferencia !== undefined && l.diferencia !== 0 && <span style={{ color: "var(--danger)", fontWeight: 700 }}>{l.diferencia > 0 ? "+" : ""}{euros(l.diferencia)}</span>}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "0 8px", marginTop: "2px", color: "var(--text-secondary)" }}>
-        <span>Hoja:</span>
-        <span style={{ color: "var(--text-primary)" }}>{l.hoja}</span>
-        <span>App:</span>
-        <span style={{ color: "var(--text-primary)" }}>{l.app}</span>
-      </div>
-      {mala && <div style={{ fontSize: "0.78rem", color, fontWeight: 600, marginTop: "2px" }}>{l.detalle ?? TEXTO_ESTADO[l.estado]}</div>}
-      {mala && (
-        <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap", marginTop: "4px" }}>
-          {v ? (
-            <>
-              <span style={{ fontWeight: 700, color }}>{v.decision === "correcto" ? "✓ Dado por bueno" : "⏸ Aparcado"}</span>
-              {v.nota && <span style={{ fontStyle: "italic" }}>«{v.nota}»</span>}
-              <button type="button" className="btn btn-secondary" style={boton} onClick={() => void validar(l.clave, null)}>
-                Deshacer
-              </button>
-            </>
-          ) : nota !== null ? (
-            <>
-              <input className="form-input" autoFocus value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Qué falta o qué hay que reclamar…" style={{ flex: "1 1 200px", padding: "2px 8px" }} />
-              <button type="button" className="btn btn-primary" style={boton} onClick={() => void validar(l.clave, "aparcado", nota)}>
-                Aparcar
-              </button>
-              <button type="button" className="btn btn-secondary" style={boton} onClick={() => setNota(null)}>
-                Cancelar
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="btn btn-secondary" style={boton} onClick={() => void validar(l.clave, "correcto")} title="La diferencia está justificada: la doy por buena">
-                ✓ Correcto
-              </button>
-              <button type="button" className="btn btn-secondary" style={boton} onClick={() => setNota("")} title="Lo dejo pendiente con una nota para revisarlo o reclamarlo">
-                ⏸ Aparcar con nota
-              </button>
-            </>
-          )}
-        </div>
-      )}
-    </div>
+    <span style={{ display: "inline-flex", gap: "6px", flexWrap: "wrap" }}>
+      <button type="button" className="btn btn-secondary" style={boton} onClick={() => void validar(l.clave, "correcto")} title="La diferencia está justificada: la doy por buena">
+        ✓ Correcto
+      </button>
+      <button type="button" className="btn btn-secondary" style={boton} onClick={() => setNota("")} title="Lo dejo pendiente con una nota para revisarlo o reclamarlo">
+        ⏸ Aparcar
+      </button>
+    </span>
   );
 }
 

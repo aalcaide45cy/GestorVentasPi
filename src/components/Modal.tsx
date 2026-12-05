@@ -12,6 +12,8 @@ interface ModalProps {
   /** Borde izquierdo rojo para acciones destructivas. */
   peligro?: boolean;
   tamanoTitulo?: string;
+  /** Ocupa toda la pantalla (para ventanas de trabajo grandes, como validar una rejilla). */
+  pantallaCompleta?: boolean;
 }
 
 /**
@@ -22,7 +24,7 @@ interface ModalProps {
  */
 const sinSuscripcion = () => () => undefined;
 
-export default function Modal({ titulo, children, pie, ancho = "400px", peligro = false, tamanoTitulo = "1.2rem" }: ModalProps) {
+export default function Modal({ titulo, children, pie, ancho = "400px", peligro = false, tamanoTitulo = "1.2rem", pantallaCompleta = false }: ModalProps) {
   const enNavegador = useSyncExternalStore(sinSuscripcion, () => true, () => false);
   const contenido = (
     <div
@@ -41,20 +43,21 @@ export default function Modal({ titulo, children, pie, ancho = "400px", peligro 
         justifyContent: "center",
         zIndex: 999,
         backdropFilter: "blur(4px)",
-        padding: "20px",
+        padding: pantallaCompleta ? "10px" : "20px",
       }}
     >
       <div
         className="glass-panel modal-panel"
         style={{
           width: "100%",
-          maxWidth: ancho,
-          maxHeight: "calc(90 * var(--uvh))",
+          maxWidth: pantallaCompleta ? "none" : ancho,
+          maxHeight: pantallaCompleta ? "none" : "calc(90 * var(--uvh))",
+          ...(pantallaCompleta ? { height: "calc(calc(100 * var(--uvh)) - 20px)" } : {}),
           overflow: "hidden",
-          padding: "32px",
+          padding: pantallaCompleta ? "18px 22px" : "32px",
           display: "flex",
           flexDirection: "column",
-          gap: "20px",
+          gap: pantallaCompleta ? "12px" : "20px",
           background: "var(--bg-card)",
           ...(peligro ? { borderLeft: "4px solid var(--danger)" } : {}),
         }}

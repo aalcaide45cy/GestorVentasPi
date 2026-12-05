@@ -216,6 +216,21 @@ export interface LineaCruce {
   diferencia?: number;
   idExpediente?: number;
   detalle?: string;
+  /** Solo en las líneas de coches: los datos por separado, para enseñarlos en columnas. */
+  coche?: CocheCruce;
+  /** Solo en conceptos e importes: unidades y euros por separado. */
+  importe?: { unidadesHoja: number | null; unidadesApp: number | null; hoja: number | null; app: number };
+}
+
+export interface CocheCruce {
+  matricula: string;
+  clienteHoja: string | null;
+  clienteApp: string | null;
+  vehiculoHoja: string | null;
+  vehiculoApp: string | null;
+  fechaHoja: string | null;
+  financiadoHoja: boolean | null;
+  financiadoApp: boolean | null;
 }
 
 const eur = (c: number | null): string => (c === null ? "sin leer" : euros(c));
@@ -242,12 +257,29 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
   for (const c of app.coches) {
     const mat = c.matricula ? normalizarMatricula(c.matricula) : "";
     if (mat && hojaPorMat.has(mat)) continue;
-    res.push({ clave: `coche:${mat || `exp${c.idExpediente}`}`, bloque: "coches", titulo: `${c.matricula ?? "Sin matrícula"} · ${c.cliente}`, hoja: "No está en la hoja", app: `${c.vehiculo}${c.financiado ? " · financiado" : ""}`, estado: "falta_en_hoja", idExpediente: c.idExpediente });
+    res.push({
+      clave: `coche:${mat || `exp${c.idExpediente}`}`,
+      bloque: "coches",
+      titulo: `${c.matricula ?? "Sin matrícula"} · ${c.cliente}`,
+      hoja: "No está en la hoja",
+      app: `${c.vehiculo}${c.financiado ? " · financiado" : ""}`,
+      estado: "falta_en_hoja",
+      idExpediente: c.idExpediente,
+      coche: { matricula: c.matricula ?? "", clienteHoja: null, clienteApp: c.cliente, vehiculoHoja: null, vehiculoApp: c.vehiculo, fechaHoja: null, financiadoHoja: null, financiadoApp: c.financiado },
+    });
   }
   for (const h of hoja.coches) {
     const a = appPorMat.get(h.matricula);
     if (!a) {
-      res.push({ clave: `coche:${h.matricula}`, bloque: "coches", titulo: `${h.matricula} · ${h.cliente || "sin cliente"}`, hoja: `${h.marcaModelo}${h.financiado === null ? "" : h.financiado ? " · financiado SI" : " · financiado NO"}`, app: "No cuenta en la app este mes", estado: "falta_en_app" });
+      res.push({
+        clave: `coche:${h.matricula}`,
+        bloque: "coches",
+        titulo: `${h.matricula} · ${h.cliente || "sin cliente"}`,
+        hoja: `${h.marcaModelo}${h.financiado === null ? "" : h.financiado ? " · financiado SI" : " · financiado NO"}`,
+        app: "No cuenta en la app este mes",
+        estado: "falta_en_app",
+        coche: { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: null, vehiculoHoja: h.marcaModelo || null, vehiculoApp: null, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: null },
+      });
       continue;
     }
     const finDistinto = h.financiado !== null && h.financiado !== a.financiado;
@@ -260,6 +292,7 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
       estado: finDistinto ? "distinto" : "ok",
       idExpediente: a.idExpediente,
       detalle: finDistinto ? "La columna «Financiado MFS» no coincide con la app" : undefined,
+      coche: { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: a.cliente, vehiculoHoja: h.marcaModelo || null, vehiculoApp: a.vehiculo, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: a.financiado },
     });
   }
 
@@ -278,9 +311,10 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
       app: `${unidades(a.unidades)}${eur(a.importe)}`,
       estado: ok ? "ok" : "distinto",
       diferencia: hImp === null ? undefined : hImp - a.importe,
+      importe: { unidadesHoja: def.porUnidad ? (h?.unidades ?? (hImp === 0 ? 0 : null)) : null, unidadesApp: def.porUnidad ? a.unidades : null, hoja: hImp, app: a.importe },
     });
   }
-  res.push({ clave: "total", bloque: "total", titulo: "TOTAL A PERCIBIR", hoja: eur(hoja.total), app: eur(app.total), estado: hoja.total === app.total ? "ok" : "distinto", diferencia: hoja.total === null ? undefined : hoja.total - app.total });
+  res.push({ clave: "total", bloque: "total", titulo: "TOTAL A PERCIBIR", hoja: eur(hoja.total), app: eur(app.total), estado: hoja.total === app.total ? "ok" : "distinto", diferencia: hoja.total === null ? undefined : hoja.total - app.total, importe: { unidadesHoja: null, unidadesApp: null, hoja: hoja.total, app: app.total } });
 
   const r = hoja.realizacion;
   const fila = (clave: string, titulo: string, h: number | null, a: number | null, fmt: (n: number) => string = String) =>
