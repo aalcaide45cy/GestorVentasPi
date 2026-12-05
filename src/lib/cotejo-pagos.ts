@@ -46,6 +46,8 @@ export interface CocheCotejo {
   cobrado_manual?: boolean;
   /** Marcado a mano como «reclamado» a la empresa: sigue pendiente, pero ya se ha pedido. */
   reclamado_manual?: boolean;
+  /** Marcado a mano como NO cobrado: sale como sin comisionar aunque una rejilla lo traiga (manda sobre la rejilla). */
+  pendiente_manual?: boolean;
 }
 
 export interface PagoRejilla {
@@ -202,6 +204,12 @@ export function cotejarPagos(coches: CocheCotejo[], pagos: PagoRejilla[]): Resul
     }
     if (!encontrados && coche.cobrado_manual) {
       filas.push({ estado: "pagado", motivo: "Marcado a mano como cobrado", coche, matricula: clave, mesRejilla: null, importe: null });
+      continue;
+    }
+    if (coche.pendiente_manual && !coche.cobrado_manual) {
+      // Lo decide el vendedor a mano: no se da por cobrado aunque la rejilla lo traiga
+      const enHoja = encontrados?.[0];
+      filas.push({ estado: "no_pagado", motivo: `Marcado a mano como no comisionado${enHoja ? ` (la rejilla de ${nombreMes(enHoja.mes)} lo trae)` : ""}`, coche, matricula: clave, mesRejilla: enHoja?.mes ?? null, importe: enHoja?.importe ?? null });
       continue;
     }
     if (encontrados) {

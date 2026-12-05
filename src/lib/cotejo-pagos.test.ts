@@ -9,6 +9,12 @@ const pago = (o: Partial<PagoRejilla>): PagoRejilla => ({ mes: "2026-03", matric
 const estado = (r: ReturnType<typeof cotejarPagos>, m: string) => r.filas.find((f) => f.matricula === m)?.estado;
 
 describe("cotejarPagos", () => {
+  it("marcado a mano como no comisionado manda sobre la rejilla", () => {
+    const r = cotejarPagos([coche({ pendiente_manual: true })], [pago({})]);
+    expect(estado(r, "1234BCD")).toBe("no_pagado");
+    expect(r.filas[0].motivo).toContain("Marcado a mano como no comisionado");
+    expect(estado(cotejarPagos([coche({ pendiente_manual: true, cobrado_manual: true })], [pago({})]), "1234BCD")).toBe("pagado");
+  });
   it("verde si la matrícula está en la rejilla de su mes, aunque se escriba distinto", () => {
     expect(estado(cotejarPagos([coche({ matricula: "1234 bcd" })], [pago({})]), "1234BCD")).toBe("pagado");
   });

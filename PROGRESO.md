@@ -14,6 +14,10 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.74.0 (05/12/2026)
+
+- Cotejo › Mi mes: casillas para seleccionar coches (y «Seleccionar los visibles», con el filtro y la búsqueda aplicados) y acciones para cambiar su resultado a mano en ese mes: «🔴 No comisionado» (manda sobre la rejilla aunque los traiga), «🟢 Comisionado» y «↩ Como diga la rejilla» (quita la marca). Usa las mismas marcas que el «Comisionado» del expediente (estado «pendiente» = no comisionado a mano). Prueba nueva en el cotejo.
+
 ## Versión 1.73.1 (05/12/2026)
 
 - Revisar rejilla: filtros rápidos en los coches (Todos · No cuadran · Faltan en la hoja · No están en la app · Financiado distinto · SI/NO sin leer · Sin decidir · Aparcados, cada uno con su número) y el buscador de cada tabla busca por cualquier dato, tenga columna o no: matrícula, cliente y vehículo de la hoja y de la app, fecha, SI/NO, estado, motivo, decisión y nota. Orden por cualquier columna pinchando la cabecera.

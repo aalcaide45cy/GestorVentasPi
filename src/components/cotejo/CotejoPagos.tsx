@@ -115,6 +115,9 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
   const saltoPendiente = useRef(false);
   const [listados, setListados] = useState<Listado[]>([]);
   const [trabajando, setTrabajando] = useState(false);
+  // Coches seleccionados en la tabla del mes (por matrícula), para cambiarles el resultado a mano de una vez
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [visiblesTabla, setVisiblesTabla] = useState<FilaCotejo[]>([]);
   const [corrigiendo, setCorrigiendo] = useState(false);
   const [arrastrando, setArrastrando] = useState(false);
   const [filtro, setFiltro] = useState<"todos" | EstadoCotejo>("todos");
@@ -281,9 +284,56 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
     }
   };
 
+  /**
+   * Cambia a mano el resultado de los coches seleccionados en el mes que se está mirando: «no comisionado» (manda sobre la rejilla),
+   * «comisionado» o volver a lo que diga la rejilla (quita la marca). Usa las mismas marcas que el «Comisionado» del expediente.
+   */
+  const marcarSeleccion = async (estado: "pendiente" | "pagado" | "automatico") => {
+    const elegidas = filas.filter((f) => seleccion.has(f.matricula) && f.coche?.id_expediente != null);
+    if (elegidas.length === 0) return;
+    const texto = estado === "pendiente" ? "no comisionados (aunque la rejilla los traiga)" : estado === "pagado" ? "comisionados" : "como diga la rejilla (se quita la marca a mano)";
+    if (!(await confirmar({ titulo: "Cambiar el resultado", texto: `¿Dejo ${elegidas.length} coche${elegidas.length === 1 ? "" : "s"} de ${nombreMes(mes)} ${texto}?`, aceptar: "Cambiar" }))) return;
+    setTrabajando(true);
+    try {
+      for (const f of elegidas) await llamar("/api/expedientes/comisionado", { method: "POST", cuerpo: { idExpediente: f.coche?.id_expediente, mes, estado, nota: estado === "automatico" ? null : "Cambiado a mano en Cotejo › Mi mes" } });
+      mostrar(`${elegidas.length} coche${elegidas.length === 1 ? "" : "s"} cambiado${elegidas.length === 1 ? "" : "s"}.`);
+      setSeleccion(new Set());
+      recargar();
+    } catch (e) {
+      mostrar(textoError(e), "error");
+      recargar();
+    } finally {
+      setTrabajando(false);
+    }
+  };
+
   /* ---------------- Tablas ---------------- */
   const sinCoche = <span style={{ color: "var(--text-muted)" }}>—</span>;
   const columnasResultado: ColumnaTabla<FilaCotejo>[] = [
+    {
+      clave: "sel",
+      etiqueta: "Seleccionar",
+      cabecera: "☑",
+      ayuda: "Marca los coches a los que quieras cambiar el resultado a mano (barra de arriba de la tabla)",
+      valor: (f) => (seleccion.has(f.matricula) ? 1 : 0),
+      celda: (f) =>
+        f.coche?.id_expediente != null ? (
+          <input
+            type="checkbox"
+            aria-label={`Seleccionar ${f.matricula}`}
+            checked={seleccion.has(f.matricula)}
+            onChange={(e) =>
+              setSeleccion((s) => {
+                const n = new Set(s);
+                if (e.target.checked) n.add(f.matricula);
+                else n.delete(f.matricula);
+                return n;
+              })
+            }
+          />
+        ) : null,
+      alinear: "center",
+    },
     {
       clave: "resultado",
       etiqueta: "Resultado",
@@ -352,6 +402,7 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
       estiloFila={(f) => ({ background: COLORES[f.estado].fondo, boxShadow: `inset 4px 0 0 ${COLORES[f.estado].borde}` })}
       textoExtra={(f) => f.motivo}
       pie={(fs) => ({ resultado: `${fs.length} fila${fs.length === 1 ? "" : "s"}` })}
+      alVerFilas={id === "cotejo-resultado" ? setVisiblesTabla : undefined}
     />
   );
 
@@ -632,7 +683,7 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
               </div>
               {!hayRejilla && resumen.total > 0 && <div style={{ color: "var(--text-secondary)", fontSize: "0.85rem" }}>Estos son los coches que deberían cobrarse este mes. Sube la rejilla para saber cuáles te han pagado.</div>}
               {hayRejilla && resumen.noPagados + resumen.dudosos === 0 && resumen.total > 0 && <div style={{ color: "var(--success)", fontSize: "0.88rem" }}>✅ Todos los coches de este mes aparecen en la rejilla.</div>}
-              {resumen.noPagados > 0 && <div style={{ color: "var(--danger)", fontSize: "0.88rem" }}>🔴 {resumen.noPagados} coche(s) no aparecen en la rejilla: es lo que hay que reclamar.</div>}
+              {resumen.noPagados > 0 && <div style={{ color: "var(--danger)", fontSize: "0.88rem" }}>🔴 {resumen.noPagados} coche(s) sin comisionar (no aparecen en la rejilla o los has marcado así a mano): es lo que hay que revisar o reclamar.</div>}
             </>
           )}
         </section>
@@ -644,6 +695,29 @@ export default function CotejoPagos({ vendedores, idUsuarioActual, esAdministrad
             Coches que deben venir en la rejilla de {nombreMes(mes)} 
             {filtro !== "todos" ? ` · ${COLORES[filtro].texto}` : ""}
           </h3>
+          {/* Cambiar a mano el resultado de los seleccionados */}
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", fontSize: "0.85rem" }}>
+            <button type="button" className="btn btn-secondary" style={{ padding: "3px 10px", fontSize: "0.8rem" }} onClick={() => setSeleccion(new Set(visiblesTabla.filter((f) => f.coche?.id_expediente != null).map((f) => f.matricula)))} title="Selecciona todos los coches que se ven ahora en la tabla (con el filtro y la búsqueda aplicados)">
+              ☑ Seleccionar los visibles
+            </button>
+            {seleccion.size > 0 && (
+              <>
+                <b>{seleccion.size} seleccionado{seleccion.size === 1 ? "" : "s"}:</b>
+                <button type="button" className="btn btn-secondary" style={{ padding: "3px 10px", fontSize: "0.8rem" }} disabled={trabajando} onClick={() => void marcarSeleccion("pendiente")} title="Salen como sin comisionar aunque la rejilla los traiga">
+                  🔴 No comisionado
+                </button>
+                <button type="button" className="btn btn-secondary" style={{ padding: "3px 10px", fontSize: "0.8rem" }} disabled={trabajando} onClick={() => void marcarSeleccion("pagado")} title="Salen como comisionados aunque no estén en ninguna rejilla">
+                  🟢 Comisionado
+                </button>
+                <button type="button" className="btn btn-secondary" style={{ padding: "3px 10px", fontSize: "0.8rem" }} disabled={trabajando} onClick={() => void marcarSeleccion("automatico")} title="Quita la marca a mano de este mes: el resultado vuelve a ser el que diga la rejilla">
+                  ↩ Como diga la rejilla
+                </button>
+                <button type="button" className="btn btn-secondary" style={{ padding: "3px 10px", fontSize: "0.8rem" }} onClick={() => setSeleccion(new Set())}>
+                  Quitar selección
+                </button>
+              </>
+            )}
+          </div>
           {tablaResultado("cotejo-resultado", filas, "No hay nada en esta categoría.")}
         </section>
       )}

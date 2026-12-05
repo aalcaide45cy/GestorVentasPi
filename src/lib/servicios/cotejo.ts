@@ -114,6 +114,7 @@ export async function datosCotejo(ej: Ejecutor, idUsuario: number): Promise<Dato
       ...(noSeCobra.has(id) ? { no_se_cobra: true, motivo_no_se_cobra: noSeCobra.get(id) ?? null } : {}),
       ...(mias.some((m) => m.estado === "pagado") ? { cobrado_manual: true } : {}),
       ...(mias.some((m) => m.estado === "reclamado") ? { reclamado_manual: true } : {}),
+      ...(mias.some((m) => m.estado === "pendiente") ? { pendiente_manual: true } : {}),
     };
   });
 
