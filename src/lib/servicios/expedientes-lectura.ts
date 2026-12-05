@@ -1,8 +1,9 @@
 import { desc } from "drizzle-orm";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Ejecutor } from "@/db";
-import { clientes, expedientes, rejillas, tipoDeVenta, validacionesComision } from "@/db/schema";
+import { clientes, expedientes, rejillas, rejillasEmpresa, tipoDeVenta, validacionesComision } from "@/db/schema";
 import type { ExpedienteDto } from "@/lib/dto";
+import { normalizarMatricula } from "@/lib/rejilla/analizar";
 import { apuntesPorExpediente } from "./apuntes";
 import { aDto, leerFila, relacionesExpediente } from "./expedientes";
 import { comprobarRejilla } from "./rejillas";
@@ -48,6 +49,30 @@ export async function listarExpedientes(ej: Ejecutor, opciones: { limite?: numbe
     const r = await comprobarRejilla(ej, h.idUsuario, h.mes).catch(() => null);
     for (const f of r?.filas ?? []) {
       if (f.idExpediente !== null && (f.validacion === "pagado" || f.validacion === "reclamado")) registrar(f.idExpediente, f.validacion, h.mes);
+    }
+  }
+  // Rejillas escaneadas (antiguas o nuevas) que el vendedor ya ha validado: sus coches están comisionados ese mes
+  const validadas = await ej.select({ idUsuario: rejillasEmpresa.idUsuario, mes: rejillasEmpresa.mes, lectura: rejillasEmpresa.lectura }).from(rejillasEmpresa).where(isNotNull(rejillasEmpresa.validadaEn));
+  if (validadas.length) {
+    // Marcado a mano como «no comisionado» (estado pendiente) manda sobre la rejilla
+    const noComisionados = new Set(
+      (await ej.select({ id: validacionesComision.idExpediente }).from(validacionesComision).where(eq(validacionesComision.estado, "pendiente"))).map((x) => x.id),
+    );
+    const porMatricula = new Map<string, number[]>();
+    for (const f of filas) {
+      const m = normalizarMatricula(f.matricula ?? "");
+      if (!m || f.idUsuario === null) continue;
+      const k = `${f.idUsuario}|${m}`;
+      porMatricula.set(k, [...(porMatricula.get(k) ?? []), f.idExpediente]);
+    }
+    for (const v of validadas) {
+      const coches = (v.lectura as { coches?: { matricula?: unknown }[] }).coches ?? [];
+      for (const c of coches) {
+        if (typeof c.matricula !== "string") continue;
+        for (const id of porMatricula.get(`${v.idUsuario}|${normalizarMatricula(c.matricula)}`) ?? []) {
+          if (!noComisionados.has(id) || manuales.some((x) => x.id === id && x.estado === "pagado")) registrar(id, "pagado", v.mes);
+        }
+      }
     }
   }
   const apuntes = await apuntesPorExpediente(ej);

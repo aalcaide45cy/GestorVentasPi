@@ -473,7 +473,7 @@ export async function leerMatriculasDeImagen(original: Buffer): Promise<LecturaH
       }
     }
     // Importe de cada fila (si la hoja trae la caja «IMPORTE»): la celda de la misma fila, leída solo con cifras
-    let importes: (number | null)[] = celdas.map(() => null);
+    const importes: (number | null)[] = celdas.map(() => null);
     if (rejilla.importe) {
       const col = rejilla.importe;
       try {

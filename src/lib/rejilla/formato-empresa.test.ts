@@ -103,6 +103,10 @@ describe("lectura de la rejilla de la empresa (formato nuevo)", () => {
     expect(r.coches[7].clase).toBe("VN"); // «IVN»
     expect(r.coches[13]).toMatchObject({ marcaModelo: "Dacia · BIGSTER", financiado: true });
   });
+  it("en el VO no confunde el «65 %» de la explicación con las unidades", () => {
+    const r2 = leerRejillaEmpresa(["B . VO vendidos  % si TI < 65 %", "Liquidación de comisiones"]);
+    expect(r2.conceptos.find((c) => c.clave === "vo")?.unidades ?? null).toBeNull();
+  });
   it("importes con punto de miles o con punto en vez de coma", () => {
     expect(eurosDeTexto("2.043,00 € y 360.00 € y stock + 180 300,00 €")).toEqual([204300, 36000, 30000]);
   });

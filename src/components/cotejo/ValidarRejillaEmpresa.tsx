@@ -3,6 +3,7 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Modal from "@/components/Modal";
 import TablaDatos, { type ColumnaTabla } from "@/components/TablaDatos";
+import { EtiquetaMarca } from "@/components/etiquetas";
 import { useToast } from "@/components/Toast";
 import { llamar, textoError } from "@/components/comisiones/api";
 import { InputCentesimas } from "@/components/comisiones/campos";
@@ -361,6 +362,8 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
                             filas={filas.filter((l) => (filtros.find((fc) => fc.id === filtroCoches) ?? filtros[0]).cumple(l, d.validaciones[l.clave]))}
                             clave={(l) => l.clave}
                             textoExtra={textoBuscable}
+                            // Fondo de la fila con un toque del color de la marca (y su borde a la izquierda), para distinguir las marcas de un vistazo
+                            estiloFila={(l) => (l.coche?.marcaColor ? { background: `color-mix(in srgb, ${l.coche.marcaColor} 10%, transparent)`, boxShadow: `inset 4px 0 0 ${l.coche.marcaColor}` } : {})}
                             placeholder="Buscar por cualquier dato: matrícula, cliente, vehículo, fecha, SI/NO, estado, nota…"
                             vacio="Ningún coche con este filtro."
                             compacta
@@ -439,8 +442,14 @@ function columnasCoches(decision: (l: LineaCruce) => ReactNode, antigua: boolean
     { clave: "matricula", etiqueta: "Matrícula", valor: (l) => l.coche?.matricula ?? "", celda: (l) => <b>{l.coche?.matricula ?? "—"}</b> },
     { clave: "cliente", etiqueta: "Cliente", ayuda: "El de tu expediente; si no está en la app, el que pone la hoja", valor: (l) => l.coche?.clienteApp ?? l.coche?.clienteHoja ?? "" },
     { clave: "cliente_hoja", etiqueta: "Cliente en la hoja", ayuda: "Tal como lo pone la hoja (la empresa corta los nombres largos)", valor: (l) => l.coche?.clienteHoja ?? "", oculta: true },
-    { clave: "vehiculo", etiqueta: "Vehículo", ayuda: "El de tu expediente; si no está en la app, el que pone la hoja", valor: (l) => l.coche?.vehiculoApp ?? l.coche?.vehiculoHoja ?? "" },
-    { clave: "vehiculo_hoja", etiqueta: "Vehículo en la hoja", valor: (l) => l.coche?.vehiculoHoja ?? "", oculta: true },
+    {
+      clave: "vehiculo",
+      etiqueta: "Vehículo",
+      ayuda: "El de tu expediente (si no está en la app, el que pone la hoja), en una cápsula del color de la marca como en la lista de expedientes",
+      valor: (l) => l.coche?.vehiculoApp ?? l.coche?.vehiculoHoja ?? "",
+      celda: (l) => <EtiquetaMarca texto={l.coche?.vehiculoApp ?? l.coche?.vehiculoHoja} color={l.coche?.marcaColor} />,
+    },
+    { clave: "vehiculo_hoja", etiqueta: "Vehículo en la hoja", valor: (l) => l.coche?.vehiculoHoja ?? "", celda: (l) => <EtiquetaMarca texto={l.coche?.vehiculoHoja} color={l.coche?.marcaColor} />, oculta: true },
     { clave: "fecha", etiqueta: "Fecha (hoja)", ayuda: "Fecha que pone la hoja", oculta: true, valor: (l) => (l.coche?.fechaHoja ?? "").split("/").reverse().join(""), celda: (l) => l.coche?.fechaHoja ?? "—" },
     {
       clave: "fin_hoja",

@@ -108,7 +108,7 @@ export function mesDeRejilla(lineas: string[]): string | null {
 }
 
 /** Corta la línea donde empieza la columna «Base» (la explicación), para no confundir sus importes con los del concepto. */
-const CORTE_BASE = /(solo\s+con|VN\s+(renault|dacia)\s*x|penetraci[oó]n|detalle\s+en|\b1\s*[°º.])/i;
+const CORTE_BASE = /(solo\s+con|VN\s+(renault|dacia)\s*x|penetraci[oó]n|detalle\s+en|\b1\s*[°º.]|%\s*si\s+TI|si\s+TI\s*[<>≥≤])/i;
 
 function leerConcepto(linea: string, def: (typeof CONCEPTOS_EMPRESA)[number]): ConceptoLeido {
   const desde = linea.search(def.patron);
@@ -117,7 +117,8 @@ function leerConcepto(linea: string, def: (typeof CONCEPTOS_EMPRESA)[number]): C
   const util = corte >= 0 ? resto.slice(0, corte) : resto;
   const euros = eurosDeTexto(util);
   const antesDelEuro = util.split(/\d+[,.]\d{2}\s*€/)[0] ?? "";
-  const u = antesDelEuro.match(/(?<![\d,.])(\d{1,3})(?![\d,.]*\s*€)/);
+  // Las unidades son un número suelto (no un importe ni un porcentaje como «65 %»)
+  const u = antesDelEuro.match(/(?<![\d,.])(\d{1,3})(?![\d,.]*\s*[€%])/);
   const unidades = u ? Number(u[1]) : null;
   if (!def.porUnidad) return { clave: def.clave, unidades: null, porUnidad: null, importe: euros.at(-1) ?? (/\s-\s*$|\s-\s/.test(util) ? 0 : null) };
   if (euros.length >= 2) return { clave: def.clave, unidades, porUnidad: euros[0], importe: euros[euros.length - 1] };
@@ -274,7 +275,9 @@ export function leerRejillaEmpresa(lineas: string[]): LecturaEmpresa {
 /** Lo que calcula la app para ese vendedor y mes, ya resumido por coche y por concepto. */
 export interface DatosApp {
   /** `importeCoche`: comisión del coche (sin financiación ni bonus), para cotejarla con la rejilla antigua. */
-  coches: { idExpediente: number; matricula: string | null; marca: string | null; cliente: string; vehiculo: string; financiado: boolean; importeCoche: number | null }[];
+  coches: { idExpediente: number; matricula: string | null; marca: string | null; cliente: string; vehiculo: string; financiado: boolean; importeCoche: number | null; marcaColor?: string | null }[];
+  /** Color de cada marca (nombre en minúsculas → #RRGGBB), para pintar también los coches que solo trae la hoja. */
+  coloresMarca?: Record<string, string>;
   conceptos: Record<ClaveConcepto, { unidades: number | null; importe: number }>;
   realizacion: { renault: number; dacia: number; vo: number; financiadas: number; ventasBase: number; tiTotal: number | null; escalon: number };
   total: number;
@@ -312,6 +315,8 @@ export interface CocheCruce {
   /** Rejilla antigua: importe del coche en la hoja y comisión del coche en la app (céntimos). */
   importeHoja?: number | null;
   importeApp?: number | null;
+  /** Color de la marca del coche (#RRGGBB), para la cápsula como en la lista de expedientes. */
+  marcaColor?: string | null;
 }
 
 const eur = (c: number | null): string => (c === null ? "sin leer" : euros(c));
@@ -332,6 +337,8 @@ const BLOQUE_DE: Record<ClaveConcepto, Bloque> = {
 export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[] {
   const res: LineaCruce[] = [];
   const antigua = hoja.formato === "antiguo";
+  // Color de la marca de un coche que solo trae la hoja: por la primera palabra de «Dacia · Sandero»
+  const colorDeHoja = (marcaModelo: string): string | null => app.coloresMarca?.[(marcaModelo.split(/[\s·•-]+/)[0] ?? "").toLowerCase()] ?? null;
   const appPorMat = new Map(app.coches.filter((c) => c.matricula).map((c) => [normalizarMatricula(c.matricula ?? ""), c]));
   const hojaPorMat = new Map(hoja.coches.map((c) => [c.matricula, c]));
 
@@ -347,7 +354,7 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
       app: `${c.vehiculo}${c.financiado ? " · financiado" : ""}`,
       estado: "falta_en_hoja",
       idExpediente: c.idExpediente,
-      coche: { matricula: c.matricula ?? "", clienteHoja: null, clienteApp: c.cliente, vehiculoHoja: null, vehiculoApp: c.vehiculo, fechaHoja: null, financiadoHoja: null, financiadoApp: c.financiado, importeHoja: null, importeApp: c.importeCoche },
+      coche: { matricula: c.matricula ?? "", clienteHoja: null, clienteApp: c.cliente, vehiculoHoja: null, vehiculoApp: c.vehiculo, fechaHoja: null, financiadoHoja: null, financiadoApp: c.financiado, importeHoja: null, importeApp: c.importeCoche, marcaColor: c.marcaColor ?? null },
     });
   }
   for (const h of hoja.coches) {
@@ -360,11 +367,11 @@ export function cruzarRejilla(hoja: LecturaEmpresa, app: DatosApp): LineaCruce[]
         app: "No cuenta en la app este mes",
         estado: "falta_en_app",
         hoja: antigua ? `Importe ${eur(h.importe ?? null)}` : `${h.marcaModelo}${h.financiado === null ? "" : h.financiado ? " · financiado SI" : " · financiado NO"}`,
-        coche: { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: null, vehiculoHoja: h.marcaModelo || null, vehiculoApp: null, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: null, importeHoja: h.importe ?? null, importeApp: null },
+        coche: { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: null, vehiculoHoja: h.marcaModelo || null, vehiculoApp: null, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: null, importeHoja: h.importe ?? null, importeApp: null, marcaColor: colorDeHoja(h.marcaModelo) },
       });
       continue;
     }
-    const coche = { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: a.cliente, vehiculoHoja: h.marcaModelo || null, vehiculoApp: a.vehiculo, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: a.financiado, importeHoja: h.importe ?? null, importeApp: a.importeCoche };
+    const coche = { matricula: h.matricula, clienteHoja: h.cliente || null, clienteApp: a.cliente, vehiculoHoja: h.marcaModelo || null, vehiculoApp: a.vehiculo, fechaHoja: h.fecha, financiadoHoja: h.financiado, financiadoApp: a.financiado, importeHoja: h.importe ?? null, importeApp: a.importeCoche, marcaColor: a.marcaColor ?? colorDeHoja(h.marcaModelo) };
     if (antigua) {
       // Rejilla antigua: se coteja el importe de cada coche con la comisión del coche en la app
       const hImp = h.importe ?? null;

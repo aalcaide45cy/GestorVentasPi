@@ -83,17 +83,24 @@ async function leerFichero(datos: Buffer): Promise<{ lectura: LecturaEmpresa; pa
 
 /* ---------------- Lo que calcula la app ---------------- */
 
+/** Color de cada marca (nombre en minúsculas → #RRGGBB), el mismo de la cápsula de «Marca y modelo» en la lista de expedientes. */
+async function coloresDeMarcas(ej: Ejecutor): Promise<Record<string, string>> {
+  const filas = await ej.select({ nombre: marcas.nombre, color: marcas.color }).from(marcas);
+  return Object.fromEntries(filas.filter((f) => f.color).map((f) => [f.nombre.trim().toLowerCase(), f.color as string]));
+}
+
 /**
  * Sin plan de comisiones ese mes (rejillas antiguas de meses anteriores a la app) no hay importes que comparar, pero sí se pueden cotejar
  * las matrículas: los coches que debían venir en la rejilla de ese mes según sus fechas (como en «Mi mes»).
  */
 async function cochesEsperadosSinPlan(ej: Ejecutor, idUsuario: number, mes: string): Promise<DatosApp> {
   const d = await datosCotejo(ej, idUsuario);
+  const coloresMarca = await coloresDeMarcas(ej);
   const coches = d.coches
     .filter((c) => c.id_expediente !== null && !c.deshabilitado && !esAnulado(c.estado) && !c.no_se_cobra && mesesEsperados(c).includes(mes))
-    .map((c) => ({ idExpediente: c.id_expediente as number, matricula: c.matricula || null, marca: c.marca || null, cliente: c.cliente || "Sin cliente", vehiculo: [c.marca, c.modelo].filter(Boolean).join(" ") || "sin modelo", financiado: false, importeCoche: null }));
+    .map((c) => ({ idExpediente: c.id_expediente as number, matricula: c.matricula || null, marca: c.marca || null, cliente: c.cliente || "Sin cliente", vehiculo: [c.marca, c.modelo].filter(Boolean).join(" ") || "sin modelo", financiado: false, importeCoche: null, marcaColor: coloresMarca[(c.marca ?? "").trim().toLowerCase()] ?? null }));
   const conceptos = Object.fromEntries(CONCEPTOS_EMPRESA.map((c) => [c.clave, { unidades: null, importe: 0 }])) as DatosApp["conceptos"];
-  return { coches, conceptos, realizacion: { renault: 0, dacia: 0, vo: 0, financiadas: 0, ventasBase: 0, tiTotal: null, escalon: 0 }, total: 0 };
+  return { coches, conceptos, realizacion: { renault: 0, dacia: 0, vo: 0, financiadas: 0, ventasBase: 0, tiTotal: null, escalon: 0 }, total: 0, coloresMarca };
 }
 
 export async function datosAppDelMes(ej: Ejecutor, idUsuario: number, mes: string, sinPlanSoloCoches = false): Promise<DatosApp | null> {
@@ -102,7 +109,7 @@ export async function datosAppDelMes(ej: Ejecutor, idUsuario: number, mes: strin
   const ids = r.lineas.map((l) => l.idExpediente);
   const info = ids.length
     ? await ej
-        .select({ id: expedientes.idExpediente, matricula: expedientes.matricula, cliente: clientes.nombre, marca: marcas.nombre, modelo: modelos.nombreModelo })
+        .select({ id: expedientes.idExpediente, matricula: expedientes.matricula, cliente: clientes.nombre, marca: marcas.nombre, marcaColor: marcas.color, modelo: modelos.nombreModelo })
         .from(expedientes)
         .leftJoin(clientes, eq(clientes.id, expedientes.idCliente))
         .leftJoin(modelos, eq(modelos.idModelo, expedientes.idModelo))
@@ -125,7 +132,7 @@ export async function datosAppDelMes(ej: Ejecutor, idUsuario: number, mes: strin
   for (const l of r.lineas) {
     const i = de.get(l.idExpediente);
     if (l.cuenta) {
-      coches.push({ idExpediente: l.idExpediente, matricula: i?.matricula ?? null, marca: i?.marca ?? null, cliente: i?.cliente?.trim() || "Sin cliente", vehiculo: [i?.marca, i?.modelo].filter(Boolean).join(" ") || "sin modelo", financiado: financiado.get(l.idExpediente) ?? false, importeCoche: importeCoche(l) });
+      coches.push({ idExpediente: l.idExpediente, matricula: i?.matricula ?? null, marca: i?.marca ?? null, cliente: i?.cliente?.trim() || "Sin cliente", vehiculo: [i?.marca, i?.modelo].filter(Boolean).join(" ") || "sin modelo", financiado: financiado.get(l.idExpediente) ?? false, importeCoche: importeCoche(l), marcaColor: i?.marcaColor ?? null });
       if (l.clase === "VO") vo++;
       else if (esDe(l.idExpediente, /renault/i)) renault++;
       else if (esDe(l.idExpediente, /dacia/i)) dacia++;
@@ -150,6 +157,7 @@ export async function datosAppDelMes(ej: Ejecutor, idUsuario: number, mes: strin
     conceptos,
     realizacion: { renault, dacia, vo, financiadas: g.numerador, ventasBase: g.denominador, tiTotal: g.denominador ? Math.round((g.numerador * 1000) / g.denominador) : null, escalon: r.tramo },
     total: r.neto,
+    coloresMarca: await coloresDeMarcas(ej),
   };
 }
 

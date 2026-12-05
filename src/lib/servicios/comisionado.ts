@@ -1,7 +1,8 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Ejecutor } from "@/db";
-import { expedientes, rejillas, validacionesComision } from "@/db/schema";
+import { expedientes, rejillas, rejillasEmpresa, validacionesComision } from "@/db/schema";
+import { normalizarMatricula } from "@/lib/rejilla/analizar";
 import { esAdministrador } from "@/lib/auth/permisos";
 import { HttpError, type UsuarioActual } from "@/lib/auth/sesion";
 import { sumarMeses } from "@/lib/formato";
@@ -33,7 +34,7 @@ export const esquemaComisionado = z.object({
 
 async function cargar(ej: Ejecutor, idExpediente: number) {
   const [e] = await ej
-    .select({ idUsuario: expedientes.idUsuario, mat: expedientes.fechaMatriculacion, fac: expedientes.fechaFacturacion, otra: expedientes.cobradoOtraFecha, cobro: expedientes.fechaCobrado })
+    .select({ idUsuario: expedientes.idUsuario, matricula: expedientes.matricula, mat: expedientes.fechaMatriculacion, fac: expedientes.fechaFacturacion, otra: expedientes.cobradoOtraFecha, cobro: expedientes.fechaCobrado })
     .from(expedientes)
     .where(and(eq(expedientes.idExpediente, idExpediente), isNull(expedientes.eliminadoEn)));
   if (!e) throw new HttpError(404, "Expediente no encontrado");
@@ -58,6 +59,15 @@ export async function estadoComisionado(ej: Ejecutor, u: UsuarioActual, idExpedi
       const r = await comprobarRejilla(ej, e.idUsuario, h.mes).catch(() => null);
       const f = r?.filas.find((x) => x.idExpediente === idExpediente);
       if (f) meses.set(h.mes, { mes: h.mes, estado: f.validacion, origen: f.validacionManual ? "manual" : "cotejo", nota: f.notaValidacion });
+    }
+    // Rejillas escaneadas ya validadas por el vendedor en «Validar rejilla»: si traen la matrícula, está comisionado ese mes
+    const mat = normalizarMatricula(e.matricula ?? "");
+    if (mat) {
+      const validadas = await ej.select({ mes: rejillasEmpresa.mes, lectura: rejillasEmpresa.lectura }).from(rejillasEmpresa).where(and(eq(rejillasEmpresa.idUsuario, e.idUsuario), isNotNull(rejillasEmpresa.validadaEn)));
+      for (const v of validadas) {
+        const coches = (v.lectura as { coches?: { matricula?: unknown }[] }).coches ?? [];
+        if (coches.some((c) => typeof c.matricula === "string" && normalizarMatricula(c.matricula) === mat)) meses.set(v.mes, { mes: v.mes, estado: "pagado", origen: "cotejo", nota: "En la rejilla validada" });
+      }
     }
   }
   const manuales = await ej.select().from(validacionesComision).where(eq(validacionesComision.idExpediente, idExpediente)).orderBy(desc(validacionesComision.mes));

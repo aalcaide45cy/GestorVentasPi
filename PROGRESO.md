@@ -14,6 +14,13 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.76.0 (05/12/2026)
+
+- Expedientes: los coches que vienen en una rejilla escaneada **validada** salen como comisionados en la lista (columna «Comisionado») y en el «Comisionado» de cada expediente, con el mes de la rejilla. Un «no comisionado» marcado a mano sigue mandando.
+- Revisar rejilla: el vehículo de cada coche en una cápsula del color de la marca (como «Marca y modelo» en la lista de expedientes) y la fila teñida con ese color, con su borde a la izquierda; también para los coches que solo trae la hoja (por la marca que pone).
+- Lector de la rejilla nueva: en «B · VO vendidos» ya no toma el «65 %» de la explicación como unidades.
+- Corregido un aviso de lint antiguo en `ocr-rejilla.ts`.
+
 ## Versión 1.75.0 (05/12/2026)
 
 - **Validar rejilla admite los dos formatos y reconoce cuál es**: la nueva («Liquidación de comisiones», por conceptos) y la antigua («Resultado PROPIO», con «Nº FASA / MATRÍCULA» e importe por fila). Si el documento no es ninguna de las dos (por ejemplo, una nómina), avisa y no lo guarda.
