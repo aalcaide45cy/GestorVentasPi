@@ -196,9 +196,10 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
       {!d ? (
         <p>Cargando…</p>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: "14px", minHeight: 0 }}>
+        // Al corregir, la tabla necesita más sitio: la hoja ocupa 2/5 y la corrección 3/5 (en móvil, una debajo de la otra)
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "14px", minHeight: 0 }}>
           {/* Hoja escaneada */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0, flex: corrigiendo ? "2 1 340px" : "1 1 340px" }}>
             <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
               {Array.from({ length: d.paginas }, (_, i) => (
                 <button key={i} type="button" className={pagina === i + 1 ? "btn btn-primary" : "btn btn-secondary"} style={{ padding: "2px 10px" }} onClick={() => setPagina(i + 1)}>
@@ -226,7 +227,7 @@ function ModalValidar({ id, usuario, alCerrar }: { id: number; usuario: number; 
           </div>
 
           {/* Cruce */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0, maxHeight: "calc(74 * var(--uvh))", overflowY: "auto", paddingRight: "4px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px", minWidth: 0, flex: corrigiendo ? "3 1 340px" : "1 1 340px", maxHeight: "calc(74 * var(--uvh))", overflowY: "auto", paddingRight: "4px" }}>
             {corrigiendo ? (
               <CorregirLectura
                 lectura={d.lectura}
@@ -387,12 +388,16 @@ function CorregirLectura({ lectura, alGuardar }: { lectura: LecturaEmpresa; alGu
       <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-secondary)" }}>Corrige lo que no se haya leído bien mirando la hoja de la izquierda. Lo leído por OCR se guarda aparte.</p>
       <div>
         <h5 style={{ margin: "0 0 6px" }}>Coches que computan ({l.coches.length})</h5>
+        <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
           <thead>
             <tr>
               <th style={celda}>Matrícula</th>
-              <th style={celda}>Vehículo</th>
-              <th style={celda}>Financiado MFS</th>
+              <th style={celda} title="Columna «Financiado MFS» de la hoja">Financiado MFS</th>
+              <th style={celda} title="Nuevo (VN) o usado (VO), como pone la hoja">VN / VO</th>
+              <th style={celda} title="Marca · modelo, como pone la hoja">Vehículo</th>
+              <th style={celda} title="Fecha que pone la hoja (dd/mm/aaaa)">Fecha</th>
+              <th style={celda} title="Cliente tal como sale en la hoja (la empresa corta los nombres largos)">Cliente</th>
               <th style={celda} />
             </tr>
           </thead>
@@ -400,15 +405,30 @@ function CorregirLectura({ lectura, alGuardar }: { lectura: LecturaEmpresa; alGu
             {l.coches.map((c, i) => (
               <tr key={i}>
                 <td style={celda}>
-                  <input className="form-input" value={c.matricula} onChange={(e) => setCoche(i, { matricula: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} style={{ width: "110px", padding: "2px 6px" }} aria-label="Matrícula" />
+                  <input className="form-input" value={c.matricula} onChange={(e) => setCoche(i, { matricula: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} style={{ width: "95px", padding: "2px 6px" }} aria-label="Matrícula" />
                 </td>
-                <td style={celda}>{c.marcaModelo}</td>
                 <td style={celda}>
                   <select className="form-input" value={c.financiado === null ? "" : c.financiado ? "si" : "no"} onChange={(e) => setCoche(i, { financiado: e.target.value === "" ? null : e.target.value === "si" })} style={{ width: "auto", padding: "2px 6px" }} aria-label="Financiado">
                     <option value="">Sin leer</option>
                     <option value="si">SI</option>
                     <option value="no">NO</option>
                   </select>
+                </td>
+                <td style={celda}>
+                  <select className="form-input" value={c.clase ?? ""} onChange={(e) => setCoche(i, { clase: e.target.value === "VO" ? "VO" : e.target.value === "VN" ? "VN" : null })} style={{ width: "auto", padding: "2px 6px" }} aria-label="VN o VO">
+                    <option value="">—</option>
+                    <option value="VN">VN</option>
+                    <option value="VO">VO</option>
+                  </select>
+                </td>
+                <td style={celda}>
+                  <input className="form-input" value={c.marcaModelo} onChange={(e) => setCoche(i, { marcaModelo: e.target.value })} style={{ minWidth: "130px", padding: "2px 6px" }} aria-label="Vehículo" />
+                </td>
+                <td style={celda}>
+                  <input className="form-input" value={c.fecha ?? ""} onChange={(e) => setCoche(i, { fecha: e.target.value.trim() || null })} placeholder="dd/mm/aaaa" style={{ width: "105px", padding: "2px 6px" }} aria-label="Fecha" />
+                </td>
+                <td style={celda}>
+                  <input className="form-input" value={c.cliente} onChange={(e) => setCoche(i, { cliente: e.target.value })} style={{ minWidth: "200px", padding: "2px 6px" }} aria-label="Cliente" />
                 </td>
                 <td style={celda}>
                   <button type="button" className="btn btn-secondary" style={{ padding: "0 6px" }} onClick={() => setL((x) => ({ ...x, coches: x.coches.filter((_, j) => j !== i) }))} title="Quitar (no está en la hoja)">
@@ -419,6 +439,7 @@ function CorregirLectura({ lectura, alGuardar }: { lectura: LecturaEmpresa; alGu
             ))}
           </tbody>
         </table>
+        </div>
         <button type="button" className="btn btn-secondary" style={{ marginTop: "6px", padding: "2px 10px" }} onClick={() => setL((x) => ({ ...x, coches: [...x.coches, { matricula: "", clase: "VN", marcaModelo: "(añadida a mano)", fecha: null, cliente: "", financiado: null }] }))}>
           + Añadir coche que no se ha leído
         </button>
@@ -452,6 +473,58 @@ function CorregirLectura({ lectura, alGuardar }: { lectura: LecturaEmpresa; alGu
             </tr>
           </tbody>
         </table>
+      </div>
+      <div>
+        <h5 style={{ margin: "0 0 6px" }}>Detalle de acciones y calidad (cara 2)</h5>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.85rem" }}>
+          <tbody>
+            {l.acciones.map((a, i) => (
+              <tr key={i}>
+                <td style={celda}>
+                  <input className="form-input" value={a.concepto} onChange={(e) => setL((x) => ({ ...x, acciones: x.acciones.map((y, j) => (j === i ? { ...y, concepto: e.target.value } : y)) }))} style={{ width: "100%", padding: "2px 6px" }} aria-label="Concepto de la acción" />
+                </td>
+                <td style={celda}>
+                  <InputCentesimas valor={a.importe} vacioEsNulo onChange={(v) => setL((x) => ({ ...x, acciones: x.acciones.map((y, j) => (j === i ? { ...y, importe: v } : y)) }))} sufijo="€" />
+                </td>
+                <td style={celda}>
+                  <button type="button" className="btn btn-secondary" style={{ padding: "0 6px" }} onClick={() => setL((x) => ({ ...x, acciones: x.acciones.filter((_, j) => j !== i) }))} title="Quitar">
+                    ✕
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <button type="button" className="btn btn-secondary" style={{ marginTop: "6px", padding: "2px 10px" }} onClick={() => setL((x) => ({ ...x, acciones: [...x.acciones, { concepto: "", importe: null }] }))}>
+          + Añadir acción o calidad
+        </button>
+      </div>
+      <div>
+        <h5 style={{ margin: "0 0 6px" }}>Realización del mes</h5>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "6px 16px", fontSize: "0.85rem" }}>
+          {(
+            [
+              ["renault", "VN Renault matriculados"],
+              ["dacia", "VN Dacia matriculados"],
+              ["vo", "VO vendidos"],
+              ["financiadas", "Financiadas MFS"],
+              ["ventasBase", "Ventas base TI"],
+            ] as const
+          ).map(([k, etiqueta]) => (
+            <label key={k} style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center" }}>
+              {etiqueta}
+              <input className="form-input" type="number" min={0} value={l.realizacion[k] ?? ""} onChange={(e) => setL((x) => ({ ...x, realizacion: { ...x.realizacion, [k]: e.target.value === "" ? null : Number(e.target.value) } }))} style={{ width: "70px", padding: "2px 6px" }} />
+            </label>
+          ))}
+          <label style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center" }} title="En %, con un decimal (92,9)">
+            TI total (%)
+            <InputCentesimas valor={l.realizacion.tiTotal === null ? null : l.realizacion.tiTotal * 10} vacioEsNulo onChange={(v) => setL((x) => ({ ...x, realizacion: { ...x.realizacion, tiTotal: v === null ? null : Math.round(v / 10) } }))} sufijo="%" />
+          </label>
+          <label style={{ display: "flex", justifyContent: "space-between", gap: "8px", alignItems: "center" }} title="Escalón respecto a X: -1 es X−1, 0 es X, 2 es X+2">
+            Escalón (X…)
+            <input className="form-input" type="number" min={-10} max={10} value={l.realizacion.escalon ?? ""} onChange={(e) => setL((x) => ({ ...x, realizacion: { ...x.realizacion, escalon: e.target.value === "" ? null : Number(e.target.value) } }))} style={{ width: "70px", padding: "2px 6px" }} />
+          </label>
+        </div>
       </div>
       <div>
         <button type="button" className="btn btn-primary" onClick={() => void alGuardar({ ...l, coches: l.coches.filter((c) => c.matricula.trim()) })}>
