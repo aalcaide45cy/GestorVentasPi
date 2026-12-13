@@ -1409,3 +1409,6 @@ La compilación ya no arrastra dentro de la app las copias de seguridad, los dat
 - Nueva pestaña **Pendientes de cobro** (la primera, con contador): coches sin cobrar con cliente, marca, modelo, tipo de pago, facturación y rejilla donde debían venir; botones «No se cobra», «Ya cobrado» y «Ya reclamado».
 - **Mi mes**: una sola tabla por coche (Comisionado / Sin comisionar / Sin rejilla / No se cobra), importes como columnas secundarias y avisos aparte (otro mes, importe distinto).
 - Al guardar una rejilla, aviso en la campana si faltan coches. Migración 0089 (tabla `expedientes_no_se_cobra`). Pruebas: 969 en verde. Copia previa: `backups/gv_20261113_105230_previa_cotejo.dump`.
+
+## Cambio de cuenta (13/12/2026)
+- El proyecto pasa a gestionarse desde la nueva cuenta de Claude. Línea de prueba de subida a GitHub; no cambia nada de la app.
