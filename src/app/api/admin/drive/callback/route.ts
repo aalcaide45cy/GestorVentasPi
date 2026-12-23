@@ -17,7 +17,7 @@ export async function GET(req: Request): Promise<NextResponse> {
     const codigo = q.get("code");
     const state = q.get("state") ?? "";
     if (!codigo || !validarState(state, admin.idUsuario)) return volver("error");
-    await completarConexion(db, codigo, base);
+    await completarConexion(db, codigo, base, (q.get("picked_file_ids") ?? "").split(",").filter(Boolean));
     await auditar({ idUsuario: admin.idUsuario, accion: "drive_conectado", entidad: "conexion_drive" });
     return volver("ok");
   } catch {

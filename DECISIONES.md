@@ -432,3 +432,7 @@ Petición del propietario: prioridad absoluta saber qué expedientes están cobr
 - La Raspberry (`sudo gv llave`, opción 12 del asistente) guarda una llave fine-grained de GitHub (solo lectura de Contents, limitada a este repo) en `/etc/gestorventas/github-token` (600). `gv` la usa en todas las consultas a la API y descarga los instaladores por `api.github.com/.../releases/assets/<id>`. Sin llave se comporta como antes (repo público).
 - El Mac usa `~/.gestorventas-github-token` (o `GV_GITHUB_TOKEN`) en `scripts/actualizar-mac.sh` con cabecera Basic `x-access-token`.
 - La imagen Docker sale de GHCR; su visibilidad es independiente de la del repo (comprobar que sigue pública tras poner el repo en privado).
+
+## Copias en Drive: carpeta elegida y máximo (2026-12-24)
+- **[D]** La conexión web usa el selector de Google integrado en el permiso (`trigger_onepick`, `allow_folder_selection`) y no el alcance completo `drive`: con `drive.file` la aplicación solo alcanza la carpeta elegida y lo que ella crea. Si no se elige ninguna, se busca o crea por nombre, como antes.
+- **[D]** «Máximo en Drive» (0 = sin máximo, comportamiento anterior). Con un máximo, Drive guarda las últimas N copias subidas y deja de seguir la limpieza de las copias del equipo. Solo se quitan archivos `gv_….dump` de la carpeta, nunca otros.

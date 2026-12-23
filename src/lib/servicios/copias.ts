@@ -253,6 +253,8 @@ export const esquemaAjustesCopias = z.object({
   driveFrecuencia: z.enum(["todas", "semanal", "mensual"]).default("todas"),
   /** Nombre de la carpeta de Drive donde se guardan (la crea la aplicación si no existe). */
   driveCarpeta: z.string().trim().min(1, "Falta el nombre de la carpeta").max(100).default("GestorVentasPi-Copias"),
+  /** Máximo de copias que se guardan en Drive: al subir una nueva se quitan las más antiguas (0 = sin máximo, se borran a la vez que las del equipo). */
+  driveMaximo: z.number().int().min(0).max(1000).default(0),
   /** Aviso (punto rojo en Configuración) cuando hay más copias que estas (0 = sin aviso). */
   avisoMaxCopias: z.number().int().min(0).max(1000).default(40),
   /** Aviso cuando las copias ocupan más GB que estos (0 = sin aviso). */
@@ -262,7 +264,7 @@ export const esquemaAjustesCopias = z.object({
 });
 export type AjustesCopias = z.infer<typeof esquemaAjustesCopias>;
 
-export const AJUSTES_POR_DEFECTO: AjustesCopias = { automatica: true, hora: "03:30", retDiarias: 14, retSemanales: 8, retMensuales: 12, driveAutomatica: false, driveFrecuencia: "todas", driveCarpeta: "GestorVentasPi-Copias", avisoMaxCopias: 40, avisoMaxGb: 0, portables: true };
+export const AJUSTES_POR_DEFECTO: AjustesCopias = { automatica: true, hora: "03:30", retDiarias: 14, retSemanales: 8, retMensuales: 12, driveAutomatica: false, driveFrecuencia: "todas", driveCarpeta: "GestorVentasPi-Copias", driveMaximo: 0, avisoMaxCopias: 40, avisoMaxGb: 0, portables: true };
 
 const CLAVES: Record<keyof AjustesCopias, string> = {
   automatica: "backup_auto",
@@ -273,6 +275,7 @@ const CLAVES: Record<keyof AjustesCopias, string> = {
   driveAutomatica: "backup_drive_auto",
   driveFrecuencia: "backup_drive_frecuencia",
   driveCarpeta: "backup_drive_carpeta",
+  driveMaximo: "backup_drive_maximo",
   avisoMaxCopias: "backup_aviso_max_copias",
   avisoMaxGb: "backup_aviso_max_gb",
   portables: "backup_portables",
@@ -296,6 +299,7 @@ export async function leerAjustesCopias(ej: Ejecutor): Promise<AjustesCopias> {
     driveAutomatica: bool("driveAutomatica", d.driveAutomatica),
     driveFrecuencia: (["todas", "semanal", "mensual"] as const).find((f) => f === mapa.get(CLAVES.driveFrecuencia)) ?? d.driveFrecuencia,
     driveCarpeta: mapa.get(CLAVES.driveCarpeta)?.trim() || d.driveCarpeta,
+    driveMaximo: num("driveMaximo", d.driveMaximo),
     avisoMaxCopias: num("avisoMaxCopias", d.avisoMaxCopias),
     avisoMaxGb: num("avisoMaxGb", d.avisoMaxGb),
     portables: bool("portables", d.portables),

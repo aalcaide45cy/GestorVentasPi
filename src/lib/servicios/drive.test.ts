@@ -7,6 +7,7 @@ import { fijarCifradoActivo } from "@/lib/auth/cifrado";
 import { db } from "@/db";
 import { ajustes, conexionDrive, copiasSeguridad } from "@/db/schema";
 import { reiniciarBd } from "../../../tests/ayudas";
+import { guardarAjustesCopias, leerAjustesCopias } from "./copias";
 import { borrarCredenciales, borrarEnDrive, completarConexion, crearState, desconectar, estadoDrive, guardarCredenciales, leerCredenciales, origenDe, subirCopiaADrive, urlAutorizacion, urlRedireccion, validarState } from "./drive";
 
 let dir = "";
@@ -37,7 +38,7 @@ interface Llamada {
 }
 
 /** Simula las respuestas de Google; devuelve el registro de llamadas. */
-function simularGoogle(opciones: { refresh?: boolean; invalidGrant?: boolean; fallosPrimerTrozo?: number } = {}) {
+function simularGoogle(opciones: { refresh?: boolean; invalidGrant?: boolean; fallosPrimerTrozo?: number; enCarpeta?: { id: string; name: string }[] } = {}) {
   const llamadas: Llamada[] = [];
   let fallos = opciones.fallosPrimerTrozo ?? 0;
   const json = (o: unknown, status = 200, cab: Record<string, string> = {}) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", ...cab } });
@@ -52,7 +53,11 @@ function simularGoogle(opciones: { refresh?: boolean; invalidGrant?: boolean; fa
         return json(authCode ? { access_token: "acceso", refresh_token: opciones.refresh === false ? undefined : "refresco-secreto" } : { access_token: "acceso" });
       }
       if (url.includes("/about")) return json({ user: { emailAddress: "alfonso@gmail.com" } });
+      if (url.includes("/files?q=") && url.includes("in%20parents")) return json({ files: opciones.enCarpeta ?? [] });
       if (url.includes("/files?q=")) return json({ files: [] });
+      if (url.includes("/files/carpeta-elegida?fields=id,name")) return json({ id: "carpeta-elegida", name: "Mis copias", mimeType: "application/vnd.google-apps.folder", trashed: false });
+      if (url.includes("/files/documento-suelto?fields=id,name")) return json({ id: "documento-suelto", name: "Foto", mimeType: "image/png", trashed: false });
+      if (url.includes("/files/carpeta-elegida?fields=id,trashed")) return json({ id: "carpeta-elegida", trashed: false });
       if (url.includes("/files?fields=id") && init.method === "POST") return json({ id: "carpeta-1" });
       if (url.includes("uploadType=resumable")) return new Response("", { status: 200, headers: { location: "https://upload.example/sesion-1" } });
       if (url === "https://upload.example/sesion-1") {
@@ -87,7 +92,9 @@ describe("OAuth", () => {
     const u = new URL(urlAutorizacion(state, { id: "id-cliente", secreto: "secreto-cliente", origen: "env" }, "https://gestor.ejemplo.ts.net/"));
     expect(u.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/drive.file");
     expect(u.searchParams.get("access_type")).toBe("offline");
-    expect(u.searchParams.get("prompt")).toBe("consent select_account");
+    expect(u.searchParams.get("prompt")).toBe("consent");
+    expect(u.searchParams.get("trigger_onepick")).toBe("true");
+    expect(u.searchParams.get("allow_folder_selection")).toBe("true");
     expect(u.searchParams.get("redirect_uri")).toBe("https://gestor.ejemplo.ts.net/api/admin/drive/callback");
     expect(validarState(state, 7)).toBe(true);
     expect(validarState(state, 8)).toBe(false);
@@ -150,6 +157,33 @@ describe("subida y borrado", () => {
     expect((await db.select().from(conexionDrive))[0].carpetaId).toBe("carpeta-1");
     // Una segunda subida no repite
     expect((await subirCopiaADrive(db, f.id, 1)).driveFileId).toBe("archivo-1");
+  });
+
+  it("usa la carpeta elegida en Google, aunque no la creara la aplicación, e ignora lo que no es una carpeta", async () => {
+    const llamadas = simularGoogle();
+    const r = await completarConexion(db, "c", "https://gestor.ejemplo.ts.net", ["documento-suelto", "carpeta-elegida"]);
+    expect(r.carpeta).toBe("Mis copias");
+    expect((await leerAjustesCopias(db)).driveCarpeta).toBe("Mis copias");
+    const f = await copiaLocal(Buffer.alloc(1000, 1));
+    await subirCopiaADrive(db, f.id, 1);
+    const inicio = llamadas.find((l) => l.url.includes("uploadType=resumable"));
+    expect(JSON.parse(inicio?.cuerpo ?? "{}")).toMatchObject({ parents: ["carpeta-elegida"] });
+  });
+
+  it("con un máximo en Drive quita las más antiguas, solo copias suyas, y sin máximo no quita ninguna", async () => {
+    const enCarpeta = [{ id: "archivo-1", name: "gv_3.dump" }, { id: "ajeno", name: "foto.png" }, { id: "archivo-2", name: "gv_2.dump" }, { id: "archivo-3", name: "gv_1.dump" }];
+    const llamadas = simularGoogle({ enCarpeta });
+    await completarConexion(db, "c", "https://gestor.ejemplo.ts.net");
+    const [vieja] = await db.insert(copiasSeguridad).values({ nombre: "gv_1.dump", tipo: "auto", tamano: 1, sha256: "b".repeat(64), driveFileId: "archivo-3" }).returning();
+    const f = await copiaLocal(Buffer.alloc(1000, 1));
+    await subirCopiaADrive(db, f.id, 1);
+    expect(llamadas.filter((l) => l.metodo === "DELETE")).toHaveLength(0);
+    await db.update(copiasSeguridad).set({ driveFileId: null }).where(eq(copiasSeguridad.id, f.id));
+    await guardarAjustesCopias(db, { ...(await leerAjustesCopias(db)), driveMaximo: 2 });
+    await subirCopiaADrive(db, f.id, 1);
+    expect(llamadas.filter((l) => l.metodo === "DELETE").map((l) => l.url.split("/").at(-1))).toEqual(["archivo-3"]);
+    const [fila] = await db.select().from(copiasSeguridad).where(eq(copiasSeguridad.id, vieja.id));
+    expect(fila.driveFileId).toBeNull(); // la copia del equipo sigue, ya sin marca de Drive
   });
 
   it("con el permiso revocado marca «reconectar» y no rompe", async () => {

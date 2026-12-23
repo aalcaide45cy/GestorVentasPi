@@ -30,7 +30,8 @@ export async function copiaAutomaticaSiToca(ej: Ejecutor, ahora = new Date(), re
     if (drive.conectado) {
       try {
         if (a.driveAutomatica && !drive.requiereReconexion && (await tocaSubirAutomatica(ej, a.driveFrecuencia))) await subirCopiaADrive(ej, copia.id);
-        if (retencion.driveFileIds.length > 0 && !drive.requiereReconexion) await borrarEnDrive(ej, retencion.driveFileIds);
+        // Con un máximo propio para Drive, lo que sobra allí ya lo quita la subida: las copias de Drive no siguen a las del equipo
+        if (a.driveMaximo === 0 && retencion.driveFileIds.length > 0 && !drive.requiereReconexion) await borrarEnDrive(ej, retencion.driveFileIds);
       } catch (e) {
         await anotarError(ej, `Copia local hecha, pero Google Drive falló: ${e instanceof Error ? e.message : "error desconocido"}`);
       }

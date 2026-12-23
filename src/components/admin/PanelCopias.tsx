@@ -573,6 +573,10 @@ export default function PanelCopias() {
               <input className="form-input" value={ajustes.driveCarpeta} maxLength={100} onChange={(e) => campoAjuste("driveCarpeta", e.target.value)} style={{ minWidth: "200px" }} title="Nombre de la carpeta de tu Drive donde se guardan las copias. Si no existe, la aplicación la crea. Si la cambias, las copias nuevas van a la carpeta nueva y las que ya estaban se quedan en la anterior" />
             </div>
             <div>
+              <label className="form-label">Máximo en Drive</label>
+              <input className="form-input" type="number" min={0} style={{ width: "80px" }} value={ajustes.driveMaximo} onChange={(e) => campoAjuste("driveMaximo", Number(e.target.value))} title="Cuántas copias se guardan en Drive: al subir una nueva se quitan las más antiguas de Drive. Las de este equipo no se tocan. 0 = sin máximo" />
+            </div>
+            <div>
               <label className="form-label">Avisar a partir de (copias)</label>
               <input className="form-input" type="number" min={0} style={{ width: "100px" }} value={ajustes.avisoMaxCopias} onChange={(e) => campoAjuste("avisoMaxCopias", Number(e.target.value))} title="Cuando haya más copias que este número aparece un punto rojo en «Configuración». 0 = sin aviso" />
             </div>
@@ -663,7 +667,7 @@ export default function PanelCopias() {
         )}
         {drive?.configurado && !drive.conectado && !dispositivo && (
           <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-            <button type="button" className="btn btn-primary" disabled={trabajando !== null} onClick={conectarDrive} title="Se abre una ventana de Google: eliges tu cuenta y das permiso. La carpeta de las copias se crea sola con el nombre que pongas en los ajustes de arriba">
+            <button type="button" className="btn btn-primary" disabled={trabajando !== null} onClick={conectarDrive} title="Se abre Google: eliges tu cuenta, das permiso y eliges la carpeta donde guardar las copias. Si no eliges ninguna, se crea sola con el nombre que pongas en los ajustes de arriba">
               Conectar con Google Drive
             </button>
             {drive.credencialesEn === "aplicacion" && (

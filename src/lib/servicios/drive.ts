@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { open, stat } from "node:fs/promises";
 import path from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { Ejecutor } from "@/db";
 import { ajustes, conexionDrive, copiasSeguridad } from "@/db/schema";
 import { cifrar, descifrar } from "@/lib/auth/cifrado";
@@ -26,6 +26,7 @@ export interface CredencialesGoogle {
   origen: "aplicacion" | "env";
 }
 
+const MIME_CARPETA = "application/vnd.google-apps.folder";
 const CLAVE_CLIENT_ID = "drive_client_id";
 const CLAVE_CLIENT_SECRETO = "drive_client_secreto";
 
@@ -98,8 +99,11 @@ export function urlAutorizacion(state: string, cred: CredencialesGoogle, origen:
     response_type: "code",
     scope: ALCANCE,
     access_type: "offline",
-    prompt: "consent select_account",
-    include_granted_scopes: "true",
+    prompt: "consent",
+    // Al dar permiso, Google enseña un selector para elegir la carpeta: así `drive.file` alcanza también a una creada a mano
+    trigger_onepick: "true",
+    allow_folder_selection: "true",
+    mimetypes: MIME_CARPETA,
     state,
   });
   return `${URL_AUTORIZACION}?${p.toString()}`;
@@ -119,11 +123,30 @@ async function pedirToken(cred: CredencialesGoogle, cuerpo: Record<string, strin
 }
 
 /** Guarda la conexión tras el consentimiento de Google. */
-export async function completarConexion(ej: Ejecutor, codigo: string, origen: string): Promise<{ email: string | null }> {
+export async function completarConexion(ej: Ejecutor, codigo: string, origen: string, elegidos: string[] = []): Promise<{ email: string | null; carpeta: string | null }> {
   const cred = await leerCredenciales(ej);
   if (!cred) throw new HttpError(409, "Faltan las credenciales de Google: escríbelas en Configuración › Copias de seguridad › Google Drive.");
   const t = await pedirToken(cred, { grant_type: "authorization_code", code: codigo, redirect_uri: urlRedireccion(origen) });
-  return guardarConexion(ej, t);
+  const r = await guardarConexion(ej, t);
+  return { ...r, carpeta: await usarCarpetaElegida(ej, t.access_token, elegidos) };
+}
+
+/** Si en el selector de Google se eligió una carpeta, las copias van a ella. Sin elegir ninguna se busca o crea por nombre, como siempre. */
+async function usarCarpetaElegida(ej: Ejecutor, token: string, elegidos: string[]): Promise<string | null> {
+  for (const id of elegidos) {
+    if (!/^[\w-]{10,}$/.test(id)) continue;
+    const r = await api(token, `${API}/files/${id}?fields=id,name,mimeType,trashed`);
+    if (!r.ok) continue;
+    const f = (await r.json()) as { name?: string; mimeType?: string; trashed?: boolean };
+    if (f.mimeType !== MIME_CARPETA || f.trashed || !f.name) continue;
+    const nombre = f.name;
+    await ej.transaction(async (tx) => {
+      await tx.insert(ajustes).values({ clave: "backup_drive_carpeta", valor: nombre }).onConflictDoUpdate({ target: ajustes.clave, set: { valor: nombre } });
+      await tx.update(conexionDrive).set({ carpetaId: id }).where(eq(conexionDrive.id, 1));
+    });
+    return nombre;
+  }
+  return null;
 }
 
 /** Guarda la conexión con los permisos que acaba de dar Google (flujo web o código de dispositivo). */
@@ -314,7 +337,28 @@ export async function subirCopiaADrive(ej: Ejecutor, idCopia: number, espera = 1
   const carpeta = await asegurarCarpeta(ej, token);
   const id = await subirReanudable(token, path.join(/*turbopackIgnore: true*/ dirCopias(), fila.nombre), fila.nombre, carpeta, espera);
   await ej.update(copiasSeguridad).set({ driveFileId: id, subidaDriveEn: new Date() }).where(eq(copiasSeguridad.id, idCopia));
+  const { driveMaximo } = await leerAjustesCopias(ej);
+  if (driveMaximo > 0) {
+    // La copia ya está a salvo en Drive: si la limpieza falla, se repite en la siguiente subida
+    await recortarDrive(ej, token, carpeta, driveMaximo).catch((e: unknown) => console.error("Limpieza de copias en Drive:", e instanceof Error ? e.message : e));
+  }
   return { driveFileId: id };
+}
+
+/** Deja en la carpeta de Drive las `maximo` copias subidas más recientemente. Solo mira copias de la aplicación (gv_….dump), nunca otros archivos. */
+async function recortarDrive(ej: Ejecutor, token: string, carpeta: string, maximo: number): Promise<number> {
+  const q = encodeURIComponent(`'${carpeta}' in parents and trashed=false`);
+  const r = await api(token, `${API}/files?q=${q}&fields=files(id,name)&orderBy=createdTime%20desc&pageSize=1000&spaces=drive`);
+  if (!r.ok) throw new HttpError(502, "Google Drive no dio la lista de copias");
+  const copias = (((await r.json()) as { files?: { id: string; name: string }[] }).files ?? []).filter((f) => /^gv_.+\.dump$/.test(f.name));
+  const sobran = copias.slice(maximo).map((f) => f.id);
+  const quitadas: string[] = [];
+  for (const id of sobran) {
+    const d = await api(token, `${API}/files/${id}`, { method: "DELETE" });
+    if (d.ok || d.status === 404) quitadas.push(id);
+  }
+  if (quitadas.length > 0) await ej.update(copiasSeguridad).set({ driveFileId: null, subidaDriveEn: null }).where(inArray(copiasSeguridad.driveFileId, quitadas));
+  return quitadas.length;
 }
 
 /**
