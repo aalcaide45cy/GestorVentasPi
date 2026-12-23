@@ -18,6 +18,7 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 
 - Copias en Google Drive: al conectar, Google enseña un selector para elegir la carpeta, así que sirve una que ya exista (antes solo valían las creadas por la aplicación). Se mantiene el permiso mínimo `drive.file`.
 - Ajuste nuevo «Máximo en Drive»: al subir una copia se quitan de Drive las más antiguas. Las del equipo no se tocan.
+- Páginas públicas `/privacidad.html` y `/condiciones.html`: Google las exige para publicar la pantalla de permiso y que la conexión no caduque a los 7 días.
 - Falta la prueba real con la cuenta del propietario.
 
 ## Versión 1.76.0 (05/12/2026)
