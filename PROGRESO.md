@@ -1418,3 +1418,9 @@ La compilación ya no arrastra dentro de la app las copias de seguridad, los dat
 
 ## Cambio de cuenta (13/12/2026)
 - El proyecto pasa a gestionarse desde la nueva cuenta de Claude. Línea de prueba de subida a GitHub; no cambia nada de la app.
+
+## El Mac se recupera solo tras un corte de luz (24/12/2026)
+- **Causa de la caída del 23/12:** tras varios cortes seguidos, el bloqueo `postmaster.pid` de PostgreSQL apuntaba a un número de proceso que macOS ya había dado a otro programa; PostgreSQL creía que había otro servidor en marcha y no arrancaba.
+- **Vigilante** (`scripts/vigilante-mac.sh`, se instala con `scripts/instalar-vigilante-mac.sh`): launchd lo lanza al iniciar sesión y cada minuto. Aparta el bloqueo solo si es falso (nunca con un PostgreSQL vivo), abre o reconecta Tailscale y vuelve a publicar el Funnel. Anota en `~/Library/Logs/gestorventas-vigilante.log` solo cuando actúa.
+- **PostgreSQL del Mac:** `wal_sync_method = fsync_writethrough` (`ALTER SYSTEM`), para que lo guardado llegue de verdad al disco aunque se vaya la luz (unos 4 ms por escritura).
+- Probado con bases de datos de prueba (apagado brusco con bloqueo ajeno, vacío y normal; servidor vivo sin responder; todo bien). Falta verlo en un corte de luz real.
