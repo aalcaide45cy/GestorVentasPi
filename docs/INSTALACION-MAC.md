@@ -84,6 +84,13 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/es.gestorventas.app.plis
 ```
 Comprueba: `curl http://localhost:3000/api/salud` debe devolver `{"ok":true}`.
 
+**Tras un corte de luz.** Para que todo vuelva solo hacen falta:
+- Encendido al volver la luz: `pmset -g | grep autorestart` debe dar `1` (si no, `sudo pmset -a autorestart 1`).
+- Inicio de sesión automático (Ajustes del Sistema → Usuarios y grupos), que exige FileVault desactivado.
+- Tailscale entre los ítems de inicio de sesión.
+- El vigilante, que desbloquea PostgreSQL y reconecta Tailscale y el Funnel: `./scripts/instalar-vigilante-mac.sh`.
+- Escritura segura en disco: `psql -d postgres -c "alter system set wal_sync_method='fsync_writethrough'" -c "select pg_reload_conf()"`.
+
 ## 8. Script de actualización (créalo ahora)
 Crea `scripts/actualizar-mac.sh` (y `chmod +x`), con este contenido, y súbelo a GitHub para que esté también en el PC:
 ```
