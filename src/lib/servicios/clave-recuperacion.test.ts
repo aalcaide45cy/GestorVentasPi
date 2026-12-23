@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { adjuntos, adjuntosDatos, ajustes, biblioteca, usuarios } from "@/db/schema";
 import { cifrar, cifrarBuffer, descifrar, descifrarBuffer } from "@/lib/auth/cifrado";
 import { crearUsuarioPrueba, reiniciarBd } from "../../../tests/ayudas";
-import { ajustarCifradoTrasRestaurar, asegurarComprobacion, configurarClaveRecuperacion, copiasPortablesActivas, estadoClaveRecuperacion, prepararPortabilidad, recifrarBiblioteca, secretoValido } from "./clave-recuperacion";
+import { ajustarCifradoTrasRestaurar, asegurarComprobacion, configurarClaveRecuperacion, copiasPortablesActivas, estadoClaveRecuperacion, prepararPortabilidad, quitarClaveRecuperacion, recifrarBiblioteca, secretoValido } from "./clave-recuperacion";
 import { guardarArchivo, leerArchivo, listarArchivos } from "./biblioteca";
 
 const ORIGINAL = process.env.APP_SECRET;
@@ -32,6 +32,17 @@ async function datosCifradosConA() {
 }
 
 describe("clave de recuperación: restaurar en otra instalación", () => {
+  it("se puede quitar si se fijó sin querer, y los datos se siguen leyendo", async () => {
+    const { idUsuario } = await datosCifradosConA();
+    expect(await quitarClaveRecuperacion(db)).toBe(false);
+    await configurarClaveRecuperacion(db, "puesta-sin-querer");
+    expect(await quitarClaveRecuperacion(db)).toBe(true);
+    expect(await estadoClaveRecuperacion(db)).toEqual({ configurada: false });
+    expect(await secretoValido(db, SECRETO_A)).toBe(true);
+    const [u] = await db.select().from(usuarios).where(eq(usuarios.idUsuario, idUsuario));
+    expect(descifrar(u.totpSecretoCifrado!, "totp")).toBe("SECRETO-TOTP");
+  });
+
   it("en la misma instalación no hay nada que recifrar; en otra, hace falta la clave y todo se vuelve a abrir", async () => {
     const { idUsuario, idAdjunto } = await datosCifradosConA();
     expect(await estadoClaveRecuperacion(db)).toEqual({ configurada: false });

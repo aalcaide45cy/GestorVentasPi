@@ -9,6 +9,7 @@ import TablaDatos, { type ColumnaTabla } from "@/components/TablaDatos";
 import { useToast } from "@/components/Toast";
 import { llamar, textoError } from "@/components/comisiones/api";
 import { useCarga } from "@/components/comisiones/useCarga";
+import { TEXTO_SEGUNDO_CLIC, useDobleConfirmacion } from "@/components/useDobleConfirmacion";
 import ModalDetalleCopia from "./DetalleCopia";
 import type { AjustesCopias, CopiaDto, EstadoCopias } from "@/lib/servicios/copias";
 import type { EstadoDrive, InicioDispositivo, SondeoDispositivo } from "@/lib/servicios/drive";
@@ -239,6 +240,14 @@ export default function PanelCopias() {
       setClaveNueva("");
       return "Clave de recuperación guardada. Las copias nuevas ya se podrán restaurar en cualquier instalación con ella.";
     });
+
+  const quitarClave = useDobleConfirmacion(() =>
+    void accion("clave-quitar", async () => {
+      await llamar("/api/admin/copias/clave", { method: "DELETE" });
+      setClaveNueva("");
+      return "Clave de recuperación borrada.";
+    }),
+  );
 
   const guardarAjustes = () =>
     accion("ajustes", async () => {
@@ -596,14 +605,19 @@ export default function PanelCopias() {
         <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
           Los documentos, el doble factor y la conexión con Drive están cifrados con una clave que es distinta en cada instalación (está en su archivo .env). Con una <b>clave de recuperación</b>, cada copia que hagas lleva guardada esa clave protegida: al restaurarla en <b>otra instalación</b> escribes la clave de recuperación y todo se abre sin necesitar el .env de origen. Apúntala en un sitio seguro: si la pierdes y tampoco tienes el .env, esos datos no se podrán abrir.
         </p>
-        <div style={{ fontSize: "0.85rem", color: datos.claveRecuperacion?.configurada ? "var(--success)" : "var(--warning)", fontWeight: 600 }}>
-          {datos.claveRecuperacion?.configurada ? "✓ Configurada: las copias nuevas se pueden restaurar en cualquier instalación." : "⚠️ Sin configurar: las copias solo se pueden restaurar donde esté el mismo .env."}
+        <div style={{ fontSize: "0.85rem", color: datos.claveRecuperacion?.configurada ? "var(--success)" : datos.ajustes?.portables ? "var(--text-secondary)" : "var(--warning)", fontWeight: 600 }}>
+          {datos.claveRecuperacion?.configurada ? "✓ Configurada: las copias nuevas se pueden restaurar en cualquier instalación." : datos.ajustes?.portables ? "Sin clave. No hace falta: con «Copias portables» activado, las copias se restauran en cualquier equipo sin escribir nada." : "⚠️ Sin configurar: las copias solo se pueden restaurar donde esté el mismo .env."}
         </div>
         <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
           <CampoSecreto autoComplete="new-password" placeholder="Nueva clave (mínimo 10 caracteres)" value={claveNueva} onChange={(e) => setClaveNueva(e.target.value)} style={{ maxWidth: "320px" }} />
           <button type="button" className="btn btn-secondary" disabled={trabajando !== null || claveNueva.length < 10} onClick={fijarClave} title="Guarda (o cambia) la clave de recuperación. Solo afecta a las copias que hagas desde ahora; las anteriores siguen necesitando el .env de su instalación">
             {datos.claveRecuperacion?.configurada ? "Cambiar clave" : "Fijar clave"}
           </button>
+          {datos.claveRecuperacion?.configurada && (
+            <button type="button" className="btn btn-secondary" style={{ color: "var(--danger)" }} disabled={trabajando !== null} onClick={quitarClave.pulsar} title="Borra la clave de recuperación, por ejemplo si la pusiste sin querer. No cambia tus datos ni las copias ya hechas">
+              {trabajando === "clave-quitar" ? "Borrando…" : quitarClave.armado ? TEXTO_SEGUNDO_CLIC : "Borrar clave"}
+            </button>
+          )}
         </div>
       </div>
 

@@ -98,6 +98,11 @@ export async function configurarClaveRecuperacion(ej: Ejecutor, clave: string): 
   await escribir(ej, CLAVE_ENVUELTA, envolver(secreto, clave));
 }
 
+/** Quita la clave de recuperación. No toca los datos ni las copias ya hechas. Devuelve si había una. */
+export async function quitarClaveRecuperacion(ej: Ejecutor): Promise<boolean> {
+  return (await ej.delete(ajustes).where(eq(ajustes.clave, CLAVE_ENVUELTA)).returning({ clave: ajustes.clave })).length > 0;
+}
+
 /** ¿Los datos cifrados de la base se pueden leer con este secreto? (sin datos cifrados que comprobar, sí). */
 export async function secretoValido(ej: Ejecutor, secreto: string): Promise<boolean> {
   const canario = await leer(ej, CLAVE_COMPROBACION);
