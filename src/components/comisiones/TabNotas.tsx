@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useToast } from "@/components/Toast";
+import { hoyIsoCliente } from "@/lib/date-utils";
 import { euros, nombreMes } from "@/lib/formato";
 import { llamar, textoError } from "./api";
 import { BotonMini, InputCentesimas, Seccion } from "./campos";
@@ -45,7 +46,7 @@ export default function TabNotas({ plan, setPlan, cat }: PropsPestana) {
     try {
       await llamar(`/api/comisiones/pendientes?id=${p.id}${q ? `&${q.slice(1)}` : ""}`, {
         method: "PUT",
-        cuerpo: { concepto: p.concepto, importe: p.importe, fecha: p.fecha, mesNominaPrevisto: p.mesNominaPrevisto, cobrado, fechaCobro: cobrado ? new Date().toISOString().slice(0, 10) : null, notas: p.notas },
+        cuerpo: { concepto: p.concepto, importe: p.importe, fecha: p.fecha, mesNominaPrevisto: p.mesNominaPrevisto, cobrado, fechaCobro: cobrado ? hoyIsoCliente() : null, notas: p.notas },
       });
       cargar();
     } catch (e) {

@@ -9,6 +9,7 @@ import {
 } from "@/lib/borrador";
 import BotonAyuda from "@/components/BotonAyuda";
 import { useToast } from "@/components/Toast";
+import { hoyIsoCliente } from "@/lib/date-utils";
 import { eurosConSigno, nombreMes } from "@/lib/formato";
 import { llamar, textoError } from "./api";
 import PlantillasPlan from "./PlantillasPlan";
@@ -244,7 +245,7 @@ export default function PlanEditor({
   const moverMes = (delta: -1 | 1) => {
     const base = /^\d{4}-\d{2}/.test(plan.fechaInicio)
       ? plan.fechaInicio
-      : new Date().toISOString().slice(0, 7);
+      : hoyIsoCliente().slice(0, 7);
     fijarMes(Number(base.slice(0, 4)), Number(base.slice(5, 7)) - 1 + delta);
   };
   const mesActual = () => {

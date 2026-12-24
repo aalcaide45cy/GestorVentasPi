@@ -6,7 +6,7 @@ export function formatDate(valor: string | Date | null | undefined): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
 }
 
-/** Fecha de hoy en el navegador (`AAAA-MM-DD`, zona horaria local). */
+/** Fecha de hoy donde se ejecuta, navegador o servidor (`AAAA-MM-DD`, zona horaria local). */
 export function hoyIsoCliente(): string {
   const d = new Date();
   const mes = String(d.getMonth() + 1).padStart(2, "0");

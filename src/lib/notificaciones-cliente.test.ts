@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_DIAS, MAX_NOTIFICACIONES, contarNoLeidas, depurar, leerRegistro, marcarTodasLeidas, quitarNotificacion, registrarNotificacion, suscribirRegistro, usarAlmacen, vaciarRegistro, type Almacen } from "./notificaciones-cliente";
 
 function almacenDePrueba(): Almacen & { datos: Map<string, string> } {
@@ -8,8 +8,14 @@ function almacenDePrueba(): Almacen & { datos: Map<string, string> } {
 
 let alm: ReturnType<typeof almacenDePrueba>;
 beforeEach(() => {
+  // El registro descarta lo de hace más de MAX_DIAS: con el reloj fijo, los avisos de octubre de 2026 de estas pruebas no caducan al pasar los meses
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-20T12:00:00Z") });
   alm = almacenDePrueba();
   usarAlmacen(alm);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("registro de notificaciones", () => {
@@ -22,6 +28,10 @@ describe("registro de notificaciones", () => {
     // «Recarga»: la memoria se vacía y se vuelve a leer del almacén
     usarAlmacen(alm);
     expect(leerRegistro()).toHaveLength(2);
+    // Pasados los días que se guardan, al volver a abrir la página ya no salen
+    vi.setSystemTime(new Date(Date.parse("2026-10-20T12:00:00Z") + MAX_DIAS * 86_400_000));
+    usarAlmacen(alm);
+    expect(leerRegistro()).toEqual([]);
   });
 
   it("marcar como leídas, quitar una y vaciar avisan a quien escucha", () => {

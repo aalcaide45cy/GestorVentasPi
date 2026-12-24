@@ -6,6 +6,7 @@ import Modal from "@/components/Modal";
 import TablaDatos, { type ColumnaTabla } from "@/components/TablaDatos";
 import { BotonesDatosSeccion, descargarSeccion } from "@/components/datos/DatosSeccion";
 import { useToast } from "@/components/Toast";
+import { hoyIsoCliente } from "@/lib/date-utils";
 import { euros, etiquetaTramo, nombreMes, puntos } from "@/lib/formato";
 import type { LiquidacionResumen, PrevisionMes } from "@/lib/servicios/comisiones-gestion";
 import type { ResumenPlan } from "@/lib/servicios/planes";
@@ -81,7 +82,7 @@ export default function ComisionesManager({ cat, esAdmin }: Props) {
     try {
       const { data } = await llamar<Plan>(`/api/comisiones/planes?id=${p.idPlan}`);
       // El mes que sigue al del plan original
-      const base = /^\d{4}-\d{2}/.test(data.fechaInicio) ? data.fechaInicio : new Date().toISOString().slice(0, 10);
+      const base = /^\d{4}-\d{2}/.test(data.fechaInicio) ? data.fechaInicio : hoyIsoCliente();
       const total = Number(base.slice(0, 4)) * 12 + Number(base.slice(5, 7)) - 1 + 1;
       const siguiente = `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
       setDuplicando({ original: data, mes: siguiente, ajustar: contarFechasInternas(data) > 0 });

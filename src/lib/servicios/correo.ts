@@ -40,6 +40,7 @@ import {
   type PlantillaDto,
 } from "@/lib/correo";
 import { leerAdjunto } from "./adjuntos";
+import { hoyIso } from "./comun";
 import {
   cotejarPotenciales,
   datosDePotencial,
@@ -410,7 +411,7 @@ export async function datosDeExpediente(
   idExpediente: number | null,
   cuenta?: { firma: string } | null,
 ): Promise<Record<string, string>> {
-  const hoy = formatDate(new Date().toISOString().slice(0, 10));
+  const hoy = formatDate(hoyIso());
   const base: Record<string, string> = { hoy, firma: cuenta?.firma ?? "" };
   if (!idExpediente) return base;
   const fila = await ej.query.expedientes.findFirst({

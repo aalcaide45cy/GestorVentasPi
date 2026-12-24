@@ -8,7 +8,7 @@ import TablaDatos, { type ColumnaTabla } from "@/components/TablaDatos";
 import { columnasVehiculo } from "@/components/etiquetas";
 import { esAnulado } from "@/lib/anulados";
 import { resumenCobros, type Pendiente, type SituacionPendiente } from "@/lib/cotejo-pagos";
-import { formatDate } from "@/lib/date-utils";
+import { formatDate, hoyIsoCliente } from "@/lib/date-utils";
 import { nombreMes } from "@/lib/formato";
 import { usePreferencia } from "@/lib/preferencias";
 import type { DatosCotejo } from "@/lib/servicios/cotejo";
@@ -67,7 +67,7 @@ export default function PendientesDeCobro({ vendedores, idUsuarioActual, esAdmin
   };
   const estadoManual = async (p: Pendiente, estado: "pagado" | "reclamado") => {
     if (p.coche.id_expediente === null) return;
-    const mes = p.mesEsperado ?? new Date().toISOString().slice(0, 7);
+    const mes = p.mesEsperado ?? hoyIsoCliente().slice(0, 7);
     await ejecutar("/api/expedientes/comisionado", { idExpediente: p.coche.id_expediente, mes, estado }, estado === "pagado" ? "Marcado como cobrado." : "Marcado como reclamado a la empresa.");
   };
 

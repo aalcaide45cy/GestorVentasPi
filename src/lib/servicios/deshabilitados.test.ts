@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { clientes, expedientes, marcas, modelos } from "@/db/schema";
 import { crearUsuarioPrueba, reiniciarBd } from "../../../tests/ayudas";
 import { listarClientes } from "./clientes";
+import { hoyIso } from "./comun";
 import { detectarDuplicados } from "./duplicados";
 import { resumenPanel } from "./expedientes-lectura";
 import { cargarDatosPanel } from "./panel";
@@ -15,7 +16,7 @@ describe("los expedientes deshabilitados no cuentan", () => {
     const [marca] = await db.insert(marcas).values({ nombre: "Dacia" }).returning();
     const [modelo] = await db.insert(modelos).values({ marcaId: marca.idMarca, nombreModelo: "Sandero" }).returning();
     const [ana] = await db.insert(clientes).values({ clienteId: "c-ana", nombre: "Ana Pérez" }).returning();
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = hoyIso();
     await db.insert(expedientes).values([
       { idUsuario: u.idUsuario, idCliente: ana.id, idModelo: modelo.idModelo, matricula: "1234ABC", fechaExpediente: hoy },
       { idUsuario: u.idUsuario, idCliente: ana.id, idModelo: modelo.idModelo, matricula: "1234ABC", fechaExpediente: hoy, deshabilitado: true },

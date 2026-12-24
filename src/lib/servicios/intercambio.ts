@@ -22,6 +22,7 @@ import {
   usuariosTiendas,
 } from "@/db/schema";
 import { HttpError } from "@/lib/auth/sesion";
+import { hoyIso } from "./comun";
 import { conRecalculo } from "./liquidaciones";
 import { esquemaPlan, guardarPlan, leerPlan, type PlanEditable } from "./planes";
 import { esquemaPlantillaPlan } from "./plantillas-plan";
@@ -1074,7 +1075,7 @@ async function importarExpedientes(tx: Ejecutor, idAdmin: number, datos: unknown
     } satisfies Partial<typeof expedientes.$inferInsert>;
 
     if (!existente) {
-      acciones.push({ tipo: "crear", valores: { ...valores, idCliente: await resolverCliente(), fechaExpediente: valores.fechaExpediente ?? new Date().toISOString().slice(0, 10) } });
+      acciones.push({ tipo: "crear", valores: { ...valores, idCliente: await resolverCliente(), fechaExpediente: valores.fechaExpediente ?? hoyIso() } });
       inf.nuevos++;
       nota(inf, "nuevo", `${etiqueta}: expediente nuevo`);
       continue;

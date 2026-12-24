@@ -6,6 +6,7 @@ import { normalizarMatricula } from "@/lib/rejilla/analizar";
 import { esAdministrador } from "@/lib/auth/permisos";
 import { HttpError, type UsuarioActual } from "@/lib/auth/sesion";
 import { sumarMeses } from "@/lib/formato";
+import { hoyIso } from "./comun";
 import { comprobarRejilla } from "./rejillas";
 import { archivarElementos } from "./papelera-elementos";
 
@@ -49,7 +50,7 @@ export async function estadoComisionado(ej: Ejecutor, u: UsuarioActual, idExpedi
   const e = await cargar(ej, idExpediente);
   comprobarPermiso(u, e.idUsuario);
   const base = (e.otra ? e.cobro : (e.fac ?? e.mat))?.slice(0, 7) ?? null;
-  const hoy = new Date().toISOString().slice(0, 7);
+  const hoy = hoyIso().slice(0, 7);
   const mesSugerido = base ?? sumarMeses(hoy, -1);
 
   const meses = new Map<string, EstadoComisionado["meses"][number]>();

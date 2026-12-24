@@ -1,13 +1,20 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { esquemaEvento } from "@/lib/calendario";
 import { crearUsuarioPrueba, reiniciarBd } from "../../../tests/ayudas";
 import { misAlertas, posponerAlerta, resolverAlerta, eliminarAlerta } from "./alertas";
 import { actualizarEvento, crearEvento, eliminarEvento, generarAvisosCalendario, leerCalendario } from "./calendario";
+import { hoyIso } from "./comun";
 import { esquemaCrearExpediente } from "./expedientes";
 import { crearExpediente } from "./expedientes-escritura";
 
 beforeEach(reiniciarBd);
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Reloj fijo (solo la fecha): «hace 10 minutos» y «dentro de una hora» caen siempre en el mismo día, se pasen las pruebas a la hora que se pasen. */
+const ponerReloj = (h: number, min = 0) => vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 9, 21, h, min) });
 
 const nota = (extra: Record<string, unknown> = {}) => esquemaEvento.parse({ titulo: "Llamar al banco", fecha: "2026-10-30", ...extra });
 const fechaLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -52,6 +59,7 @@ describe("calendario", () => {
   });
 
   it("los recordatorios llegan como alertas, una sola vez aunque se eliminen, y no si la nota está hecha", async () => {
+    ponerReloj(12);
     const ana = await crearUsuarioPrueba("vendedor", "Ana");
     const hoy = fechaLocal(new Date());
     const hace = new Date(Date.now() - 10 * 60_000);
@@ -79,6 +87,7 @@ describe("calendario", () => {
   });
 
   it("la capa de alertas enseña las pendientes en hoy y las pospuestas el día y la hora en que vuelven", async () => {
+    ponerReloj(12);
     const ana = await crearUsuarioPrueba("vendedor", "Ana");
     const hoy = fechaLocal(new Date());
     const hace = new Date(Date.now() - 10 * 60_000);
@@ -96,6 +105,7 @@ describe("calendario", () => {
   });
 
   it("un recordatorio con «1 día antes» avisa un día antes de la nota", async () => {
+    ponerReloj(12);
     const ana = await crearUsuarioPrueba("vendedor", "Ana");
     const manana = new Date(Date.now() + 24 * 3_600_000);
     const hora = `${String(new Date(Date.now() - 60_000).getHours()).padStart(2, "0")}:${String(new Date(Date.now() - 60_000).getMinutes()).padStart(2, "0")}`;
@@ -103,5 +113,16 @@ describe("calendario", () => {
     const r = await misAlertas(db, ana);
     expect(r.pendientes).toHaveLength(1);
     expect(r.pendientes[0].mensaje).toContain("Cita");
+  });
+
+  it("recién pasada la medianoche «hoy» ya es el día nuevo, no el anterior", async () => {
+    ponerReloj(0, 30);
+    expect(hoyIso()).toBe("2026-10-21");
+    const ana = await crearUsuarioPrueba("vendedor", "Ana");
+    await crearEvento(db, ana, nota({ titulo: "De madrugada", fecha: "2026-10-21", hora: "00:20", recordatorios: [0] }));
+    // Sin «(21/10/2026)» detrás: el aviso es de hoy
+    expect((await misAlertas(db, ana)).pendientes.map((a) => a.mensaje)).toEqual(["De madrugada · 00:20"]);
+    const r = await leerCalendario(db, ana, "2026-10-01", "2026-10-31", false, true);
+    expect(r.alertas.map((a) => a.dia)).toEqual(["2026-10-21"]);
   });
 });

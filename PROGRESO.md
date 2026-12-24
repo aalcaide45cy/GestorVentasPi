@@ -14,6 +14,11 @@ Actualízalo al terminar cada fase. Para cada una: estado, qué se hizo, qué fa
 | F7 Raspberry real y rendimiento | 🟨 preparada; faltan las pruebas en la Pi (rama `fase/F7-rendimiento`) | Ver detalle abajo |
 | F8 Datos reales (JSON antiguo y comparación) | ⬜ pendiente | |
 
+## Versión 1.78.1 (24/12/2026)
+
+- «Hoy» en el servidor es ya la fecha de Madrid. Se calculaba con la hora universal y, de 00:00 a 01:00 (a 02:00 en verano), salía el día anterior: en los avisos del calendario, en la fecha por defecto de expedientes creados o importados sin fecha, en los correos con la fecha de hoy y, la madrugada del día 1, en el mes propuesto en comisiones y cotejo.
+- Pruebas: las del registro de avisos y las de recordatorios del calendario usan un reloj fijo (fallaban al pasar 60 días o si se lanzaban recién pasada la medianoche). Prueba nueva a las 00:30. Las pruebas usan la zona horaria de la aplicación instalada.
+
 ## Versión 1.78.0 (24/12/2026)
 
 - Copias de seguridad: botón «Borrar clave» para quitar la clave de recuperación (pide un segundo clic). No cambia los datos ni las copias ya hechas.

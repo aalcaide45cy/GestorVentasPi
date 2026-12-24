@@ -8,6 +8,7 @@ import { parsearPagoRci, type PagoRciLeido, esPagoRci } from "@/lib/documentos/p
 import { claveNif, limpiarNif, nifParecido, normalizarMatricula } from "@/lib/identificadores";
 import { guardarAdjunto, leerAdjunto } from "./adjuntos";
 import { guardarCopiaAutomatica } from "./biblioteca";
+import { hoyIso } from "./comun";
 import { actualizarExpedientes, comprobarAlcance } from "./expedientes-escritura";
 import { esquemaActualizarExpediente } from "./expedientes";
 import { mirarDocumento, ocrImagenes, tipoDeFichero } from "./ocr";
@@ -440,7 +441,7 @@ export async function aplicarPago(ej: Ejecutor, usuario: UsuarioActual, id: numb
       const [fila] = await tx.select({ domicilio: pagosRci.domicilio, cp: pagosRci.codigoPostal }).from(pagosRci).where(eq(pagosRci.id, id));
       // Solo si de verdad es otra persona (el mismo documento, con o sin ceros, es el mismo titular)
       if (datos?.idCliente && (!datos.dni || claveNif(datos.dni) !== claveNif(pago.nif))) {
-        const hoy = new Date().toISOString().slice(0, 10).split("-").reverse().join("/");
+        const hoy = hoyIso().split("-").reverse().join("/");
         const persona = (n: string | null, d: string | null) => `${n?.trim() || "—"}${d ? ` (${d})` : ""}`;
         const nota = `[${hoy}] Cambio de titular al aplicar el pago de la financiera nº ${pago.numeroOperacion ?? "—"}: el pedido se hizo a nombre de ${persona(datos.nombre, datos.dni)} y el pago de RCI figura a nombre de ${persona(pago.nombre, pago.nif)}.${datos.domicilio ? ` Domicilio anterior: ${datos.domicilio}${datos.cp ? ` (${datos.cp})` : ""}.` : ""} Los datos anteriores quedan anotados aquí.`;
         const unir = (previo: string | null) => (previo && previo.trim() !== "" ? `${previo}\n\n${nota}` : nota);

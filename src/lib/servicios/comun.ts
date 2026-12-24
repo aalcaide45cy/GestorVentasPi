@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hoyIsoCliente } from "@/lib/date-utils";
 
 /** Fecha ISO `AAAA-MM-DD` válida en el calendario. */
 export function esFechaIso(valor: string): boolean {
@@ -48,8 +49,9 @@ export function escaparLike(texto: string): string {
   return texto.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
+/** Fecha de hoy en el servidor, en su zona horaria (`TZ=Europe/Madrid`). Con la hora universal, de 00:00 a 02:00 todavía salía el día anterior. */
 export function hoyIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return hoyIsoCliente();
 }
 
 /** Categoría de un tipo de venta deducida de su nombre (como hacía la aplicación original). */

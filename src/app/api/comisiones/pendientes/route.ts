@@ -4,10 +4,11 @@ import { requireSession } from "@/lib/auth/sesion";
 import { errorJson, leerIdQuery, leerJsonCrudo, manejar } from "@/lib/http";
 import { usuarioObjetivo } from "@/lib/servicios/alcance-comisiones";
 import { actualizarPendiente, crearPendiente, eliminarPendiente, listarPendientes } from "@/lib/servicios/comisiones-gestion";
+import { hoyIso } from "@/lib/servicios/comun";
 
 export const dynamic = "force-dynamic";
 
-const mesActual = () => new Date().toISOString().slice(0, 7);
+const mesActual = () => hoyIso().slice(0, 7);
 
 export const GET = manejar(async (req: Request) => {
   const u = await requireSession("no_invitado");
